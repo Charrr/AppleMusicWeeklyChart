@@ -17,6 +17,8 @@ TRACK_INFO_GRABBER_SCPT_PATH = "/Users/charliec/myDev/AppleScripts/AppleMusicWee
 PLAYLIST_CREATOR_SCPT_PATH = "/Users/charliec/myDev/AppleScripts/AppleMusicWeeklyChart/PlaylistCreator.scpt"
 MIN_PLAYCOUNT = 3
 
+ARTIST_NAME_WITH_COMMA = ["Tyler, The Creator"]
+ARTIST_NAME_WITH_AMPERSAND = ["The Mamas & The Papas", "Selena Gomez & The Scene"]
 
 ### Csv Operations ###
 def read_ids_and_played_counts_from_csv_batches(batch_dir):
@@ -176,15 +178,20 @@ def save_artist_chart_to_csv(sorted_data: List[Tuple[str, int]], output_path: st
         total_duration = int(duration_int) * playcount if duration_int.isdigit() else 0
         total_duration = round(total_duration / 60, 2)  # convert to minutes
         
-        # Add duration for main artist
-        artist_duration_dict[artist] = artist_duration_dict.get(artist, 0) + total_duration
-        print(f"{'+' if artist in artist_duration_dict else ''}{total_duration} min\t{artist}")
-
-        # If multiple artists separated by " & ", add duration for each
-        if " & " in artist:
-            for a in artist.split(" & "):
-                artist_duration_dict[a] = artist_duration_dict.get(a, 0) + total_duration
-                print(f"{'+' if a in artist_duration_dict else ''}{total_duration} min\t{a}")
+        # If multiple artists separated by " & " and ", ", add duration for each
+        all_artists = [artist]
+        if " & " in artist and artist not in ARTIST_NAME_WITH_AMPERSAND:
+            all_artists += artist.split(" & ")
+            print(f"  Split artists by '&': {all_artists}")
+            if ", " in all_artists[1] and artist not in ARTIST_NAME_WITH_COMMA:
+                split_artists = all_artists[1].split(", ")
+                all_artists.pop(1)
+                all_artists[1:1] = split_artists # insert split artists
+                print(f"  Further split artists by ', ': {all_artists}")
+                
+        for a in all_artists:
+            artist_duration_dict[a] = artist_duration_dict.get(a, 0) + total_duration
+            print(f"{'+' if a in artist_duration_dict else ''}{total_duration} min\t{a}")
     
     sorted_artist_duration = sorted(artist_duration_dict.items(), key=lambda x: x[1], reverse=True)
     print("### Sorted artist durations ###")
@@ -213,7 +220,7 @@ def compare_play_count_records_by_dates(new_date: str, old_date: str, output_pat
     if not output_path_song:
         output_path_song = WORKING_FOLDER_DIR + "/SongChart_" + new_date + "_" + old_date + ".csv"
         output_path_artist = WORKING_FOLDER_DIR + "/ArtistChart_" + new_date + "_" + old_date + ".csv"
-    save_song_chart_to_csv(sorted, output_path_song)
+    # save_song_chart_to_csv(sorted, output_path_song)
     save_artist_chart_to_csv(sorted, output_path_artist)
     return output_path_song
 
@@ -302,7 +309,7 @@ def get_tracks_play_counts_from_playlist() -> Dict[str, int]:
 ########################
 ##### MAIN ACTIONS #####
 ########################
-delta_day = 7
+delta_day = 8
 delta_month = 0
 new_date = date.today()
 
@@ -331,7 +338,7 @@ chart_type = (
 
 csv_path = compare_play_count_records_by_increment(new_date.strftime("%Y.%m.%d"), delta_days=delta_day, delta_months=delta_month)
 pids = read_pids_from_csv(csv_path)
-create_playlist_from_pids(pids, f"{chart_type} {new_date.strftime('%Y.%m.%d')}")
+# create_playlist_from_pids(pids, f"{chart_type} {new_date.strftime('%Y.%m.%d')}")
 
 # data = get_tracks_play_counts_from_playlist()
 # save_song_chart_to_csv(data, WORKING_FOLDER_DIR + "/SongChart_Playlist.csv")
