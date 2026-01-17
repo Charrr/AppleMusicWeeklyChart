@@ -12,6 +12,7 @@ from typing import Dict, List, Tuple
 ### Macro Constants ###
 WORKING_FOLDER_DIR = "/Users/charliec/myDev/AppleScripts/AppleMusicWeeklyChart/WorkingFolder"
 ALL_EXPORT_DIR_PREFIX = WORKING_FOLDER_DIR + "/AllExports/AllExport_"
+REMOVED_DUPLICATES_PATH = WORKING_FOLDER_DIR + "/AllExports/removed-duplicates.csv"
 TRACK_INFO_GRABBER_SCPT_PATH = "/Users/charliec/myDev/AppleScripts/AppleMusicWeeklyChart/TrackInfoGrabber.scpt"
 PLAYLIST_CREATOR_SCPT_PATH = "/Users/charliec/myDev/AppleScripts/AppleMusicWeeklyChart/PlaylistCreator.scpt"
 MIN_PLAYCOUNT = 3
@@ -46,6 +47,22 @@ def read_ids_and_played_counts_from_csv(file_path, id_col='ID', play_col='Played
     return play_count_dict
 
 
+def read_removed_duplicates():
+    """Read the removed duplicates CSV and return list of tuples with first two columns."""
+    duplicates = []
+    try:
+        with open(REMOVED_DUPLICATES_PATH, 'r', encoding='utf-8') as file:
+            csv_reader = csv.reader(file)
+            next(csv_reader)  # Skip header row
+            for row in csv_reader:
+                if len(row) >= 2:
+                    duplicates.append((row[0], row[1]))
+    except Exception as e:
+        print(f"Error reading removed duplicates file: {e}")
+        return []
+    return duplicates
+
+
 def get_delta_played_counts(new_export_dir, old_export_dir, pids = None):
     delta_dict = {}
 
@@ -56,11 +73,29 @@ def get_delta_played_counts(new_export_dir, old_export_dir, pids = None):
         print(f"Error reading CSV files: {e}")
         return {}
     
+    removed_duplicates = read_removed_duplicates()
+    
     if pids is None:
         pids = play_count_dict_new.keys()
     
     for id in pids:
         try:
+            # Check if id is a duplicate and replace with new ID
+            for old_id, new_id in removed_duplicates:
+                if id == new_id:
+                    if old_id in play_count_dict_old:
+                        delta_dict[id] = play_count_dict_new[id] - play_count_dict_old[old_id]
+                    elif new_id in play_count_dict_old:
+                        delta_dict[id] = play_count_dict_new[id] - play_count_dict_old[new_id]
+                    else:
+                        delta_dict[id] = play_count_dict_new[id]
+                    
+                    print(f"{id} (play count {play_count_dict_new[id]}) is a duplicate of {old_id} (play count {play_count_dict_new[id]}). Delta: {delta_dict[id]}")
+                    break
+                
+            if id in delta_dict:
+                continue  # already processed as duplicate
+            
             if id not in play_count_dict_old:
                 delta_dict[id] = play_count_dict_new[id]
                 print(str(id) + " is new! delta: " + str(delta_dict[id]))
@@ -216,6 +251,54 @@ def create_playlist_from_pids(pids: list[str], playlist_name: str):
         print("Error:", result.stderr.strip())
 
 
+def get_tracks_play_counts_from_playlist() -> Dict[str, int]:
+    apple_script = r'''
+    tell application "Music"
+        set playlistNames to name of playlists
+        set chosenName to (choose from list playlistNames with prompt "Choose playlist:")
+        if chosenName is false then return ""
+        set chosenPlaylist to playlist (item 1 of chosenName)
+        
+        set textRows to ""
+        
+        repeat with t in tracks of chosenPlaylist
+            set trackPID to persistent ID of t
+            set playCount to played count of t
+            if playCount is missing value then set playCount to 0
+            
+            set textRows to textRows & trackPID & ";" & playCount & linefeed
+        end repeat
+    end tell
+
+    return textRows
+    '''
+
+    proc = subprocess.run(
+        ["osascript", "-"],
+        input=apple_script,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+
+    stdout = proc.stdout.strip()
+
+    tracks: List[Tuple[str, int]] = []
+
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        pid, count_str = line.split(";", 1)
+        tracks.append((pid, int(count_str)))
+
+    # tracks is now List[Tuple[str, int]]
+    for t in tracks:
+        print(t)
+    
+    return tracks
+
+
 ########################
 ##### MAIN ACTIONS #####
 ########################
@@ -230,14 +313,14 @@ if len(sys.argv) > 1:
         print(f"Invalid argument: '{sys.argv[1]}' cannot be parsed. Using today by default.")
 
 # new_date = datetime.strptime("2025.10.03", "%Y.%m.%d")
-# csv_path = compare_play_count_records_by_increment(new_date.strftime("%Y.%m.%d"), delta_days=delta_day, delta_months=delta_month)
+# compare_play_count_records_by_dates("2025.10.16", "2025.10.10")
 
-start_date = datetime.strptime("2025.10.03", "%Y.%m.%d").date()
-end_date = datetime.strptime("2025.07.18", "%Y.%m.%d").date()
-current_date = start_date
-while current_date >= end_date:
-    compare_play_count_records_by_increment(current_date.strftime("%Y.%m.%d"), delta_days=delta_day, delta_months=delta_month)
-    current_date -= relativedelta(days=7)
+# start_date = datetime.strptime("2025.10.01", "%Y.%m.%d").date()
+# end_date = datetime.strptime("2025.08.01", "%Y.%m.%d").date()
+# current_date = start_date
+# while current_date >= end_date:
+#     compare_play_count_records_by_increment(current_date.strftime("%Y.%m.%d"), delta_days=delta_day, delta_months=delta_month)
+#     current_date -= relativedelta(months=1)
 
 chart_type = (
     "📅 周榜" if delta_day == 7 else
@@ -246,5 +329,10 @@ chart_type = (
     ""
 )
 
-# pids = read_pids_from_csv(csv_path)
-# create_playlist_from_pids(pids, f"{chart_type} {new_date.strftime('%Y.%m.%d')}")
+csv_path = compare_play_count_records_by_increment(new_date.strftime("%Y.%m.%d"), delta_days=delta_day, delta_months=delta_month)
+pids = read_pids_from_csv(csv_path)
+create_playlist_from_pids(pids, f"{chart_type} {new_date.strftime('%Y.%m.%d')}")
+
+# data = get_tracks_play_counts_from_playlist()
+# save_song_chart_to_csv(data, WORKING_FOLDER_DIR + "/SongChart_Playlist.csv")
+# save_artist_chart_to_csv(data, WORKING_FOLDER_DIR + "/ArtistChart_Playlist.csv")
