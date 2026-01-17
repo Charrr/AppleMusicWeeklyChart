@@ -309,7 +309,7 @@ def get_tracks_play_counts_from_playlist() -> Dict[str, int]:
 ########################
 ##### MAIN ACTIONS #####
 ########################
-delta_day = 8
+delta_day = 7
 delta_month = 0
 new_date = date.today()
 
