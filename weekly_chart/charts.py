@@ -1,0 +1,84 @@
+"""Rank songs and artists by estimated listening time, independently of Music."""
+
+import csv
+import re
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+
+MIN_PLAYCOUNT = 3
+SONG_HEADER = ("Track ID", "Play Count", "Total Played Minutes", "Artist - Title")
+
+ARTISTS_TO_IGNORE = {"Official Library Study Collection", "<unknown_artist>", ""}
+ARTIST_ALIASES = {
+    "Marina and The Diamonds": "MARINA",
+    "Lana Del Ray": "Lana Del Rey",
+    "May Jailer": "Lana Del Rey",
+    "Kingfisher": "Racing Mount Pleasant",
+}
+GROUP_NAMES = (
+    "Tyler, The Creator",
+    "Black Country, New Road",
+    "The Mamas & The Papas",
+    "Selena Gomez & The Scene",
+    "Years & Years",
+)
+
+# Match known names first, even inside a longer "A, B & C" credit.
+_NAMES = "|".join(map(re.escape, GROUP_NAMES))
+_CREDIT = re.compile(rf"(?:^|, | & )({_NAMES}|.+?)(?=, | & |$)")
+
+
+@dataclass(frozen=True)
+class TrackInfo:
+    artist: str
+    title: str
+    seconds: int
+
+
+def credited_artists(artist):
+    """Keep the combined credit and count each individual artist once."""
+    names = [artist]
+    if " & " in artist:
+        names.extend(_CREDIT.findall(artist))
+    canonical = (ARTIST_ALIASES.get(name, name) for name in names if name not in ARTISTS_TO_IGNORE)
+    return list(dict.fromkeys(canonical))
+
+
+def build_charts(play_counts, lookup):
+    """Fetch metadata once per played track and return rows for both charts."""
+    songs = []
+    artist_minutes = defaultdict(float)
+    for pid, plays in play_counts:
+        if plays < 1:
+            continue
+        track = lookup(pid)
+        if track.artist in ARTISTS_TO_IGNORE:
+            continue
+
+        minutes = round(track.seconds * plays / 60, 2)
+        if plays >= MIN_PLAYCOUNT:
+            songs.append((pid, plays, minutes, f"{track.artist} - {track.title}"))
+        for artist in credited_artists(track.artist):
+            artist_minutes[artist] += minutes
+
+    songs.sort(key=lambda row: row[2], reverse=True)
+    ranked = sorted(artist_minutes.items(), key=lambda item: item[1], reverse=True)
+    artists = [(f"{minutes:.2f}", artist) for artist, minutes in ranked]
+    return songs, artists
+
+
+def write_csv(path, rows, header=None):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as file:
+        writer = csv.writer(file)
+        if header:
+            writer.writerow(header)
+        writer.writerows(rows)
+
+
+def read_pids_from_csv(csv_path):
+    with open(csv_path, encoding="utf-8-sig", newline="") as file:
+        return [row[0] for row in csv.reader(file) if row and row[0] not in ("", SONG_HEADER[0])]

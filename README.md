@@ -1,13 +1,50 @@
-As an 🍎 Music user I was like, why is there not a playlist that updates every week like the Billboard Chart, and ranks the songs in **my own** library by how many times I have listened to them **in the week**?
+# Apple Music Weekly Chart 🍎
 
-So, this project was born :)
+My own Billboard-style chart, built from the songs I actually played this week. The scripts compare two snapshots of Music’s lifetime play counts, rank songs and artists by estimated listening minutes, and create a playlist in chart order.
 
-## Play a library track multiple times
+## Make a weekly chart
 
-On macOS, run `PlayTrackNTimes.py` with an exact track title and the number of plays to add:
+Use macOS, Music, and Python 3.9 or newer. Python only needs the standard library. In Music, keep a playlist named `_ALL_` containing the tracks you want to track. macOS may ask for permission to control Music.
+
+1. From the project folder, run `osascript PlayCountExporter.scpt`. This saves today’s counts in batches of 500 under `WorkingFolder/AllExports/AllExport_YYYY.MM.DD/`.
+2. Run the exporter again seven days later. Wait for it to finish. Running it twice on the same day reuses that day’s folder.
+3. Run `python3 CsvHelper.py` to compare today with seven days ago. The script writes both CSVs to `WorkingFolder/` and creates a new `📅 周榜 YYYY.MM.DD` playlist if any songs qualify.
+
+To use existing exports, supply the **end date**. Both dates must have snapshots. These commands skip playlist creation and still read track details from Music.
 
 ```sh
-python3 PlayTrackNTimes.py "Track title" 3 --artist "Artist name"
+python3 CsvHelper.py 2026.12.25 --no-playlist
+python3 CsvHelper.py 2026.12.01 --period month --no-playlist
+python3 CsvHelper.py 2026.07.10 --period year --no-playlist
 ```
 
-Use `--album "Album name"` as an additional filter if needed. If the title matches multiple library tracks, the script stops and lists the matches rather than choosing one arbitrarily. Tracks longer than 31 seconds play for just over 30 seconds before the script seeks to the final half-second; shorter tracks play through to the end. Music may ask for permission to control playback. The script reports the local play count after playback, but Music or library sync may update that count later.
+Monthly and yearly charts look back one calendar month or year, using the last day of the month when needed. Rerunning a comparison replaces the same two chart files. Without `--no-playlist`, each run creates a new playlist.
+
+## Reading the results
+
+- `SongChart_END_START.csv` contains the persistent track ID, play count, minutes, and artist/title. Songs need at least three plays. Minutes use whole track seconds multiplied by plays, divided by 60.
+- `ArtistChart_END_START.csv` has no header. Each row contains minutes and artist name. One play is enough. A collaboration credits the full artist string and each individual artist. Artist totals can therefore overlap.
+- [weekly_chart/charts.py](weekly_chart/charts.py) holds the threshold, ignored artists, aliases, and artist names that contain commas or ampersands.
+
+A track appearing for the first time contributes its full count. To link a removed duplicate to its replacement, add a row to `WorkingFolder/AllExports/removed-duplicates.csv` with the header `Old ID,New ID,Artist,Title`. Only the first two columns are used. The mapping applies when the old ID disappears between exports. While both IDs still exist, each keeps its own count.
+
+Missing, empty, or malformed exports stop the comparison. The exporter leaves an `.incomplete` folder if interrupted. Retry the export that day before generating charts. Older exports have no completion marker, so check that their final batch is present.
+
+## Other commands
+
+| Command | What it does |
+| --- | --- |
+| `python3 DuplicateTracksQuery.py "Title"` | Lists exact matches. With two matches it prints a candidate CSV row. Check the old and new ID order before copying it. |
+| `python3 PlaylistTracksQuery.py "Playlist name"` | Prints track details. The default playlist is `_weekly_played_`. |
+| `python3 PlaylistAnalyzer.py` | Opens the playlist picker and prints lifetime play counts. |
+| `python3 PlayTrackNTimes.py "Title" 3 --artist "Artist" --album "Album"` | Controls playback. Artist and album filters are optional. Multiple matches stop the command. |
+
+For tracks longer than 31 seconds, the playback tool plays just over 30 seconds and seeks to the final half-second. Shorter tracks play to the end. Music may update its local play count later.
+
+## Development
+
+The top-level Python scripts are command-line entry points. [weekly_chart/exports.py](weekly_chart/exports.py) reads snapshots and computes play-count changes. [weekly_chart/music.py](weekly_chart/music.py) runs AppleScripts. The query and playback tools run their sources from [applescript/](applescript/) directly.
+
+Run `python3 -m unittest` for offline tests. They use temporary CSVs and simulated Music responses. After editing the exporter, rebuild its Script Editor file with `osacompile -o PlayCountExporter.scpt applescript/PlayCountExporter.applescript`.
+
+Keep the root `.scpt` helpers beside the scripts. `_archived/` contains older implementations. Git ignores `WorkingFolder/` and new files in `_backup/`. Existing committed backup charts remain in Git.
