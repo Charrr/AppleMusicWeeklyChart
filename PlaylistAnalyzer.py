@@ -11,7 +11,7 @@ def read_tracks_from_playlist() -> list[str]:
         
         repeat with t in tracks of chosenPlaylist
             set trackPID to persistent ID of t
-            set trackDuration to duration of t
+            set trackAlbum to album of t
             set trackPlayedCount to played count of t
             
             if artist of t is missing value then
@@ -26,7 +26,7 @@ def read_tracks_from_playlist() -> list[str]:
                 set trackName to name of t as text
             end if
             
-            set textRows to textRows & trackPID & tab & trackDuration & tab & trackPlayedCount & tab & trackArtist & tab & trackName & linefeed
+            set textRows to textRows & trackPID & tab & trackAlbum & tab & trackPlayedCount & tab & trackArtist & tab & trackName & linefeed
         end repeat
     end tell
 
@@ -45,9 +45,9 @@ def read_tracks_from_playlist() -> list[str]:
 
     tracks = []
     for line in stdout.splitlines():
-        pid, duration, playcount, artist, title = line.split("\t", 4)
-        tracks.append([pid, duration, int(playcount), artist, title])
-        print(f"Loaded track: {pid}\t{artist}\t{title}\t{playcount}")
+        pid, album, playcount, artist, title = line.split("\t", 4)
+        tracks.append([pid, album, int(playcount), artist, title])
+        print(f"Loaded track: {pid}\t{artist}\t{title}\t{playcount}\t{album}")
     
     return tracks
         

@@ -19,7 +19,8 @@ MIN_PLAYCOUNT = 3
 
 ARTIST_NAME_WITH_COMMA = ["Tyler, The Creator", "Black Country, New Road"]
 ARTIST_NAME_WITH_AMPERSAND = ["The Mamas & The Papas", "Selena Gomez & The Scene", "Years & Years"]
-ARTISTS_WITH_ALIASES = [("MARINA", "Marina and The Diamonds"), ("Lana Del Rey", "Lana Del Ray", "May Jailer")]
+ARTISTS_WITH_ALIASES = [("MARINA", "Marina and The Diamonds"), ("Lana Del Rey", "Lana Del Ray", "May Jailer"), ("Racing Mount Pleasant", "Kingfisher")]
+ARTISTS_TO_IGNORE = ["Official Library Study Collection", "<unknown_artist>"]
 
 ### Csv Operations ###
 def read_ids_and_played_counts_from_csv_batches(batch_dir):
@@ -135,6 +136,8 @@ def save_song_chart_to_csv(sorted_data: List[Tuple[str, int]], output_path: str)
         track_info = get_track_info(pid)
         track_info_parts = track_info.split(" ::: ")
         artist = track_info_parts[0] if len(track_info_parts) > 0 else "<unknown_artist>"
+        if artist in ARTISTS_TO_IGNORE:
+            continue
         title = track_info_parts[1] if len(track_info_parts) > 1 else "<untitled>"
         duration = track_info_parts[2] if len(track_info_parts) > 2 else "0"
         duration_int = duration.split(",")[0] if duration else ""
@@ -173,7 +176,9 @@ def save_artist_chart_to_csv(sorted_data: List[Tuple[str, int]], output_path: st
         artist = track_info_parts[0] if len(track_info_parts) > 0 else "<unknown_artist>"
         if not artist or artist == "<unknown_artist>":
             continue
-        
+        if artist in ARTISTS_TO_IGNORE:
+            continue
+
         # Normalize artist aliases to canonical name
         for alias_group in ARTISTS_WITH_ALIASES:
             if artist in alias_group[1:]:
@@ -324,7 +329,7 @@ def get_tracks_play_counts_from_playlist() -> Dict[str, int]:
 ########################
 delta_day = 7
 delta_month = 0
-new_date = date.today() #- timedelta(days=1)
+new_date = date.today()
 
 if len(sys.argv) > 1:
     try:
@@ -332,8 +337,8 @@ if len(sys.argv) > 1:
     except ValueError:
         print(f"Invalid argument: '{sys.argv[1]}' cannot be parsed. Using today by default.")
 
-# new_date = datetime.strptime("2025.10.03", "%Y.%m.%d")
-# compare_play_count_records_by_dates("2025.10.16", "2025.10.10")
+# new_date = datetime.strptime("2026.11.01", "%Y.%m.%d")
+# compare_play_count_records_by_dates("2025.11.01", "2025.10.10")
 
 # start_date = datetime.strptime("2025.10.01", "%Y.%m.%d").date()
 # end_date = datetime.strptime("2025.08.01", "%Y.%m.%d").date()
