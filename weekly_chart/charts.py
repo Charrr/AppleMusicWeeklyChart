@@ -46,18 +46,26 @@ def credited_artists(artist):
     return list(dict.fromkeys(canonical))
 
 
-def build_charts(play_counts, lookup):
+def build_charts(play_counts, lookup, *, progress=None):
     """Fetch metadata once per played track and return rows for both charts."""
     songs = []
     artist_minutes = defaultdict(float)
-    for pid, plays in play_counts:
-        if plays < 1:
-            continue
+    played = [(pid, plays) for pid, plays in play_counts if plays > 0]
+    if progress:
+        unit = "track" if len(played) == 1 else "tracks"
+        progress(f"Found {len(played):,} {unit} with new plays.")
+    for index, (pid, plays) in enumerate(played, 1):
         track = lookup(pid)
+        minutes = round(track.seconds * plays / 60, 2)
+        if progress:
+            artist = re.sub(r"[\r\n\t]+", " ", track.artist)
+            title = re.sub(r"[\r\n\t]+", " ", track.title)
+            unit = "play" if plays == 1 else "plays"
+            progress(
+                f"[{index:03d}/{len(played)}] {plays} {unit}\t{minutes:.2f} min\t{artist}\t{title}"
+            )
         if track.artist in ARTISTS_TO_IGNORE:
             continue
-
-        minutes = round(track.seconds * plays / 60, 2)
         if plays >= MIN_PLAYCOUNT:
             songs.append((pid, plays, minutes, f"{track.artist} - {track.title}"))
         for artist in credited_artists(track.artist):

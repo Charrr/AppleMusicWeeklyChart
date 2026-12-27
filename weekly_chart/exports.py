@@ -23,7 +23,7 @@ def read_ids_and_played_counts_from_csv(file_path, id_col="ID", play_col="Played
     return counts
 
 
-def read_ids_and_played_counts_from_csv_batches(batch_dir):
+def read_ids_and_played_counts_from_csv_batches(batch_dir, *, progress=None):
     directory = Path(batch_dir)
     if not directory.is_dir():
         raise FileNotFoundError(f"Missing export directory: {directory}")
@@ -31,6 +31,8 @@ def read_ids_and_played_counts_from_csv_batches(batch_dir):
         raise ValueError(f"Export in progress or interrupted: {directory}")
 
     batches = sorted(directory.rglob("*.csv"))
+    if progress:
+        progress(f"Reading {directory.name}...")
     # A missing baseline batch would turn every affected lifetime count into new plays.
     numbered = {path.name for path in batches if re.fullmatch(r"export_\d+\.csv", path.name)}
     for index in range(1, len(numbered) + 1):
@@ -38,12 +40,15 @@ def read_ids_and_played_counts_from_csv_batches(batch_dir):
             raise ValueError(f"{directory}: missing export_{index}.csv")
 
     counts = {}
-    for path in batches:
+    for index, path in enumerate(batches, 1):
         batch = read_ids_and_played_counts_from_csv(path)
         # The exporter writes an empty final batch for exact multiples of 500.
         if not batch and path.name in numbered and path.name != f"export_{len(numbered)}.csv":
             raise ValueError(f"Empty export batch: {path}")
         counts.update(batch)
+        if progress:
+            unit = "track" if len(counts) == 1 else "tracks"
+            progress(f"  [{index}/{len(batches)}] Read {path.name} ({len(counts):,} {unit} so far)")
     if not counts:
         raise ValueError(f"No play-count data in {directory}")
     return counts
@@ -67,10 +72,12 @@ def read_removed_duplicates(path):
     return originals
 
 
-def get_delta_played_counts(new_export_dir, old_export_dir, pids=None):
-    old = read_ids_and_played_counts_from_csv_batches(old_export_dir)
-    new = read_ids_and_played_counts_from_csv_batches(new_export_dir)
+def get_delta_played_counts(new_export_dir, old_export_dir, pids=None, *, progress=None):
+    old = read_ids_and_played_counts_from_csv_batches(old_export_dir, progress=progress)
+    new = read_ids_and_played_counts_from_csv_batches(new_export_dir, progress=progress)
     originals = read_removed_duplicates(Path(new_export_dir).parent / "removed-duplicates.csv")
+    if progress:
+        progress(f"Comparing track counts ({len(old):,} earlier, {len(new):,} now)...")
 
     deltas = {}
     if pids is None:

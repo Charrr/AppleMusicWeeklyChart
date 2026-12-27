@@ -81,6 +81,32 @@ class SnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "interrupted"):
             read_batches(self.old)
 
+    def test_cli_flushes_one_tab_separated_line_per_track(self):
+        self.batch(self.old, "A,1\rB,4\r")
+        self.batch(self.new, "A,4\rB,2\r")
+        self.batch(self.new, "C,1\r", 2)
+        # A buffered stream exposes only what the CLI has flushed so far.
+        buffer = io.BytesIO()
+        seen = []
+
+        def lookup(pid):
+            seen.append(buffer.getvalue().decode())
+            return TrackInfo("A & B", f"Song\n{pid}", 90)
+
+        with io.TextIOWrapper(buffer, encoding="utf-8") as output, redirect_stdout(output):
+            with patch.object(CsvHelper, "get_track_info", side_effect=lookup):
+                CsvHelper.main(["2026.12.25", "--no-playlist"])
+            result = buffer.getvalue().decode()
+
+        first, second = seen
+        self.assertIn("Reading AllExport_2026.12.18", first)
+        self.assertIn("Reading AllExport_2026.12.25", first)
+        self.assertIn("[2/2] Read export_2.csv (3 tracks so far)", first)
+        self.assertTrue(first.endswith("Found 2 tracks with new plays.\n"))
+        self.assertEqual(second, first + "[001/2] 3 plays\t4.50 min\tA & B\tSong A\n")
+        self.assertTrue(result.startswith(second + "[002/2] 1 play\t1.50 min\tA & B\tSong C\nWrote "))
+        self.assertNotIn("Creating playlist", result)
+
     @patch.object(CsvHelper, "create_playlist_from_pids")
     @patch.object(CsvHelper, "get_track_info")
     def test_cli_writes_both_charts_and_creates_playlist_in_rank_order(self, lookup, create):
