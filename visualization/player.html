@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly Top 10 · Charlie’s Apple Music</title>
+<style>
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+:root {
+  color-scheme: dark;
+  --ink: #f9f9ff;
+  --muted: #a9aabe;
+  --accent: #ff526f;
+  --rule: #ffffff13;
+  --row: clamp(40px, min(6.95svh, 8svh - 8px), 84px);
+  --badge: clamp(29px, min(3.1vw, 5svh), 56px);
+  --captions: clamp(28px, 4.7svh, 52px);
+  --type: clamp(15px, min(1.58vw, 2.8svh), 32px);
+  --small: clamp(11px, 0.96vw, 18px);
+  --columns: var(--badge) minmax(0, 1fr) clamp(55px, 6vw, 112px) clamp(68px, 7.5vw, 145px);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: #0b0b13;
+}
+body {
+  margin: 0;
+  background: linear-gradient(120deg, #15101f, #0a0b13 43%, #111321);
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+}
+main {
+  width: min(100%, 2040px);
+  min-width: 0;
+  padding: clamp(12px, 2.6svh, 32px) clamp(15px, 3.4vw, 70px);
+}
+header, h1, footer, .transport, .heading, .date, .ends { display: flex; align-items: center }
+header, .ends { justify-content: space-between }
+header { margin-bottom: clamp(10px, 2.8svh, 36px) }
+h1 {
+  margin: 0;
+  gap: 0.42em;
+  font-size: clamp(24px, min(3.25vw, 5.5svh), 64px);
+  font-weight: 750;
+  letter-spacing: -0.05em;
+}
+h1 svg { width: 1.08em; color: var(--accent) }
+.heading span {
+  color: #beb9c9;
+  font-size: clamp(15px, 1.55vw, 29px);
+  letter-spacing: -0.025em;
+  margin-left: 1.25em;
+  padding-left: 1.25em;
+  border-left: 1px solid #ffffff40;
+}
+.date { gap: clamp(15px, 2vw, 40px) }
+.date time {
+  font-size: clamp(21px, min(2.4vw, 4svh), 46px);
+  letter-spacing: -0.038em;
+  font-weight: 700;
+}
+.caption, label {
+  font-size: var(--small);
+  text-transform: uppercase;
+  letter-spacing: 0.095em;
+  color: var(--muted);
+  font-weight: 700;
+}
+.chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(46%, 407px);
+  grid-template-rows: var(--captions) calc(10 * var(--row));
+  position: relative;
+}
+canvas {
+  display: block;
+  width: calc(100% + var(--badge) / 2);
+  height: 100%;
+  grid-row: 1 / 3;
+  min-width: 0;
+  min-height: 0;
+}
+.fields, .song {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  text-align: center;
+}
+.fields > :nth-child(2), .credit { text-align: left; padding-left: clamp(10px, 1.55vw, 30px) }
+.fields > :last-child, .minutes { text-align: right }
+ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  position: relative;
+  background: repeating-linear-gradient(transparent 0 calc(10% - 1px), var(--rule) calc(10% - 1px) 10%)
+    right top / calc(100% - var(--badge) - 1.55vw) 100% no-repeat;
+}
+.song {
+  position: absolute;
+  height: 10%;
+  width: 100%;
+  font-size: var(--type);
+  font-variant-numeric: tabular-nums;
+}
+.rank {
+  display: grid;
+  place-items: center;
+  height: var(--badge);
+  border-radius: 50%;
+  color: #0b0b13;
+  font-weight: 820;
+  background-color: var(--color);
+  box-shadow: 0 0 0 3px #0b0b13;
+}
+.rank.moving { color: transparent; transform: scale(0.52) }
+.leader .rank {
+  box-shadow: 0 0 0 3px #0b0b13, 0 0 1.1em color-mix(in srgb, var(--color) 50%, transparent);
+}
+.credit { min-width: 0 }
+.credit b, .credit span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.credit b { letter-spacing: -0.025em; font-weight: 680; line-height: 1.2 }
+.credit span { font-size: max(12px, 0.76em); font-weight: 500; color: #b0b0c4; margin-top: 0.09em }
+.move { color: #b5b3cf; font-size: max(11px, 0.7em); font-weight: 720; letter-spacing: 0.04em }
+.new { color: #ffcc79 }
+.up { color: #5cdead }
+.down { color: #ff7188 }
+.minutes { font-weight: 620 }
+footer { margin-top: clamp(15px, 3.5svh, 44px); gap: clamp(16px, 2.2vw, 48px) }
+.transport { gap: 3px }
+button {
+  background: none;
+  color: var(--ink);
+  padding: 0;
+  cursor: pointer;
+  width: clamp(36px, 3.1vw, 58px);
+  aspect-ratio: 1;
+  border: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+button svg { width: 50%; fill: currentColor }
+button:hover { background-color: #ffffff12 }
+button:disabled { opacity: 0.32; cursor: default; background: none }
+#play { background: var(--accent); color: white; width: clamp(42px, 3.5vw, 64px) }
+#play:hover { background: #ff6b85 }
+button:focus-visible, input:focus-visible { outline: 2px solid white; outline-offset: 3px }
+label { white-space: nowrap; font-variant-numeric: tabular-nums }
+#number { color: var(--ink); font-size: 1.25em }
+.timeline { position: relative; flex: 1; min-width: 0; --knob: 18px }
+input {
+  display: block;
+  margin: 0;
+  width: 100%;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  height: 42px;
+  position: relative;
+  touch-action: pan-y;
+}
+input::-webkit-slider-thumb {
+  appearance: none;
+  height: var(--knob);
+  width: var(--knob);
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #ff526f25;
+}
+input::-moz-range-thumb {
+  height: var(--knob);
+  width: var(--knob);
+  background: var(--accent);
+  border-radius: 50%;
+  border: 0;
+  box-shadow: 0 0 0 4px #ff526f25;
+}
+.rail {
+  position: absolute;
+  inset: calc(50% - 2px) calc(var(--knob) / 2) auto;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--accent) var(--progress), #36364a var(--progress));
+  pointer-events: none;
+}
+.tick { position: absolute; width: 8px; height: 8px; border-radius: 50%; transform: translate(-50%, -2px) }
+.ends {
+  position: absolute;
+  top: 87%;
+  width: 100%;
+  color: var(--muted);
+  font-size: clamp(11px, 0.9vw, 16px);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#tip {
+  position: absolute;
+  z-index: 1;
+  bottom: 98%;
+  background: #323244;
+  padding: 7px 11px;
+  color: var(--ink);
+  border-radius: 8px;
+  white-space: nowrap;
+  font-weight: 550;
+  font-size: 13px;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+@media (max-width: 840px) {
+  .heading span, .date span { display: none }
+  :root { --columns: var(--badge) minmax(0, 1fr) 52px 63px; --small: 10px }
+  .chart { grid-template-columns: minmax(0, 1fr) max(53%, 305px) }
+}
+@media (max-width: 600px) {
+  :root {
+    --columns: var(--badge) minmax(0, 1fr) 40px 42px;
+    --badge: 25px;
+    --type: 14px;
+    --row: clamp(38px, 8.6svh - 18px, 62px);
+  }
+  .chart { grid-template-columns: 31% minmax(0, 1fr) }
+  .caption { letter-spacing: 0.025em }
+  .fields > :first-child { font-size: 0 }
+  .fields > :first-child::after { content: "#"; font-size: 12px }
+  .fields > :last-child { font-size: 0 }
+  .fields > :last-child::after { content: "Min"; font-size: 10px }
+  h1 { font-size: clamp(17px, 5vw, 24px) }
+  .date time { font-size: clamp(13px, 3.8vw, 20px) }
+  footer { flex-wrap: wrap; justify-content: space-between; gap: 4px; padding-bottom: 15px }
+  .timeline { flex: 0 0 100%; --knob: 21px }
+  .transport { gap: 4px }
+  button, #play { width: 44px }
+  input { height: 44px }
+  label { font-size: 13px }
+  .move { font-size: 10px; letter-spacing: 0 }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="heading">
+      <h1><svg viewBox="0 0 62 64" aria-hidden="true">
+        <path d="M4 24v16M15 14v36M26 4v56M37 17v30M48 10v44M59 21v22" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      </svg>Weekly Top 10</h1>
+      <span>Charlie’s Apple Music</span>
+    </div>
+    <div class="date"><span class="caption">Week ending</span><time aria-live="polite"></time></div>
+  </header>
+  <section class="chart" aria-label="Top songs by listening time">
+    <canvas aria-hidden="true"></canvas>
+    <div class="fields caption" aria-hidden="true">
+      <span>Rank</span><span>Song / Artist</span><span>Move</span><span>Minutes</span>
+    </div>
+    <ol aria-label="This week"></ol>
+  </section>
+  <footer>
+    <div class="transport">
+      <button id="back" aria-label="Previous week" title="Previous week (←)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h3v14H4zM20 5v14L8 12z"/></svg>
+      </button>
+      <button id="play" aria-label="Play">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9z"/></svg>
+      </button>
+      <button id="next" aria-label="Next week" title="Next week (→)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3zM4 5v14l12-7z"/></svg>
+      </button>
+    </div>
+    <label for="week">Week <span id="number"></span> / <span id="count"></span></label>
+    <div class="timeline">
+      <div class="rail" aria-hidden="true"></div>
+      <input id="week" type="range" min="1" step="1" value="1" aria-label="Week">
+      <div class="ends" aria-hidden="true"><span></span><span></span></div>
+      <div id="tip" hidden></div>
+    </div>
+  </footer>
+</main>
+<script id="data" type="application/json">__TIMELINE__</script>
+<script>
+"use strict";
+const $ = selector => document.querySelector(selector);
+const {weeks, first} = JSON.parse($("#data").textContent);
+const last = weeks.length - 1;
+const count = weeks.length - first;
+const range = $("#week");
+const play = $("#play");
+const canvas = $("canvas");
+const ctx = canvas.getContext("2d");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const pad = n => String(n).padStart(2, "0");
+const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
+const smooth = n => n * n * (3 - 2 * n);
+const byId = weeks.map(week => new Map(week.songs.map(song => [song.id, song])));
+let current = first;
+let playing = false;
+let frame;
+let highlighted = null;
+let width, rowHeight, topMargin, left, step;
+
+const rows = Array.from({length: 20}, () => {
+  const li = document.createElement("li");
+  li.className = "song";
+  li.hidden = true;
+  li.innerHTML = '<div class="rank"></div><div class="credit"><b></b><span></span></div>' +
+    '<span class="move"></span><span class="minutes"></span>';
+  $("ol").append(li);
+  return li;
+});
+
+function showDate(index) {
+  $("time").textContent = weeks[index].heading;
+  $("time").dateTime = weeks[index].date.replaceAll(".", "-");
+}
+
+const displayed = new WeakMap();
+function labelSong(row, song) {
+  if (displayed.get(row) === song) return;
+  displayed.set(row, song);
+  const {rank, title, artist, move, minutes, color} = song;
+  const [badge, credit, delta, time] = row.children;
+  row.classList.toggle("leader", rank === 1);
+  badge.textContent = rank;
+  credit.firstChild.textContent = title;
+  credit.lastChild.textContent = artist;
+  row.title = title + " — " + artist + " · " + minutes + " min";
+  row.style.setProperty("--color", "#" + color);
+  const change = Number(move);
+  delta.className = "move " + (change > 0 ? "up" : change < 0 ? "down" : move.toLowerCase());
+  delta.textContent = change > 0 ? "▲ " + change : change < 0 ? "▼ " + -change : change === 0 ? "—" : move;
+  time.textContent = minutes.toFixed(1);
+  const status = {NEW: "New entry", RE: "Re-entry", 0: "Unchanged"}[move] ||
+    (change > 0 ? "Up " + change : "Down " + -change);
+  row.setAttribute("aria-label", rank + ". " + row.title + ". " + status);
+}
+
+const handoff = rank => 0.32 + (rank - 1) * 0.04;
+const drop = (rank, entering) => rank === 10 ? 0.32 : entering ? 0.56 : 0.38;
+
+// Continuing songs follow their curves. Stagger entries and exits by rank so
+// a complete turnover never blanks the whole list during playback.
+function showRows(index, x = 0, u = 0) {
+  const items = [];
+  if (x === 0) {
+    for (const song of weeks[index].songs) items.push({song, rank: song.rank, opacity: 1});
+  } else {
+    for (const song of weeks[index].songs) {
+      const next = byId[index + 1].get(song.id);
+      if (next) {
+        const rank = song.rank + (next.rank - song.rank) * smooth(u);
+        items.push({song: x < 0.5 ? song : next, rank, opacity: 1});
+      }
+    }
+    for (const entering of [false, true]) {
+      const other = byId[entering ? index : index + 1];
+      for (const song of weeks[entering ? index + 1 : index].songs) {
+        if (other.has(song.id)) continue;
+        const at = handoff(song.rank);
+        const t = entering ? (1 - x) / (1 - at) : x / at;
+        if (t >= 1) continue;
+        const rank = song.rank + drop(song.rank, entering) * t * t;
+        items.push({song, rank, opacity: 1 - smooth(clamp((t - 0.77) / 0.23, 0, 1))});
+      }
+    }
+  }
+
+  rows.forEach((row, i) => {
+    const item = items[i];
+    row.hidden = !item;
+    if (!item) return;
+    for (let j = 0; j < i; j++) {
+      const distance = Math.abs(item.rank - items[j].rank);
+      item.opacity *= 1 - items[j].opacity * (1 - smooth(clamp((distance - 0.65) / 0.32, 0, 1)));
+    }
+    labelSong(row, item.song);
+    row.style.top = (item.rank - 1) * 10 + "%";
+    row.style.opacity = item.opacity;
+    row.firstChild.classList.toggle("moving", Math.abs(item.rank - item.song.rank) > 0.45);
+  });
+}
+
+function resizeGraph() {
+  const bounds = canvas.getBoundingClientRect();
+  const scale = window.devicePixelRatio || 1;
+  width = bounds.width;
+  rowHeight = $("ol").getBoundingClientRect().height / 10;
+  topMargin = bounds.height - 10 * rowHeight;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(bounds.height * scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineCap = "round";
+  left = width > 240 ? 48 : 17;
+  step = (width - left) / 4;
+  draw(current);
+}
+
+const y = rank => topMargin + (rank - 0.5) * rowHeight;
+function path(points, color, weight) {
+  ctx.beginPath();
+  ctx.moveTo(points[0], points[1]);
+  if (points.length === 4) ctx.lineTo(points[2], points[3]);
+  else if (points.length === 6) ctx.quadraticCurveTo(...points.slice(2));
+  else ctx.bezierCurveTo(...points.slice(2));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = weight;
+  ctx.stroke();
+}
+
+// Draw a separate fading tail for each entry or exit, including re-entries.
+function tail(song, x, entering, weight) {
+  const bend = handoff(song.rank);
+  const dx = step * (entering ? bend - 1 : bend);
+  const height = y(song.rank);
+  const dy = rowHeight * drop(song.rank, entering);
+  const gradient = ctx.createLinearGradient(x, 0, x + dx, 0);
+  gradient.addColorStop(0, "#" + song.color);
+  gradient.addColorStop(1, "#" + song.color + "00");
+  path([x, height, x + dx / 2, height, x + dx, height + dy], gradient, weight);
+}
+
+function draw(position) {
+  ctx.clearRect(0, 0, width, canvas.height);
+  const weight = clamp(step / 34, 1.8, 6);
+  const font = width < 220 ? 10 : clamp(rowHeight * 0.23, 11, 17);
+  ctx.font = "600 " + font + "px system-ui";
+  ctx.fillStyle = "#a9aabe";
+  for (let rank = 1; rank <= 10; rank++) {
+    path([left * 0.65, y(rank), width, y(rank)], "#ffffff15", 1);
+    if (width > 240) ctx.fillText(rank, 11, y(rank));
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left * 0.4, 0, width, canvas.height);
+  ctx.clip();
+  const from = Math.max(0, Math.floor(position) - 4);
+  const to = Math.ceil(position);
+  const column = i => width - (position - i) * step;
+  let labelEnd = 0;
+  for (let i = from; i <= to; i++) {
+    const x = column(i);
+    path([x, topMargin, x, y(10) + rowHeight / 3], "#ffffff10", 1);
+    const label = step > 64 ? weeks[i].label : weeks[i].date.slice(5).replace(".", "/");
+    const half = ctx.measureText(label).width / 2;
+    const labelX = Math.max(x, left * 0.4 + half);
+    if (x >= left - 12 && labelX - half >= labelEnd && labelX + half < width - 18) {
+      ctx.fillText(label, labelX, topMargin / 2);
+      labelEnd = labelX + half + 8;
+    }
+  }
+
+  // Draw the focused track last so it stays visible through crossings.
+  for (const focused of highlighted === null ? [false] : [false, true]) {
+    const include = song => (song.id === highlighted) === focused;
+    for (let i = from; i <= to; i++) {
+      const x = column(i);
+      ctx.globalAlpha = focused ? 1 : highlighted !== null ? 0.16 : 1 - 0.1 * Math.max(0, position - i);
+      if (i > 0) {
+        for (const song of weeks[i - 1].songs) {
+          if (!include(song)) continue;
+          const destination = byId[i].get(song.id);
+          if (!destination) {
+            tail(song, x - step, false, weight);
+            continue;
+          }
+          const a = y(song.rank), b = y(destination.rank);
+          const curve = [x - step, a, x - step * 0.54, a, x - step * 0.46, b, x, b];
+          path(curve, "#0b0b13", weight * 2);
+          path(curve, "#" + song.color, weight);
+        }
+      }
+      for (const song of weeks[i].songs) {
+        if (!include(song)) continue;
+        if (i > 0 && !byId[i - 1].has(song.id)) tail(song, x, true, weight);
+        ctx.beginPath();
+        ctx.arc(x, y(song.rank), weight * (focused ? 1.8 : 1.15), 0, 2 * Math.PI);
+        ctx.fillStyle = "#" + song.color;
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+range.max = count;
+range.disabled = play.disabled = count === 1;
+$("#count").textContent = pad(count);
+$(".ends").firstElementChild.textContent = weeks[first].heading;
+$(".ends").lastElementChild.textContent = count > 1 ? weeks[last].heading : "";
+const ticks = weeks.slice(first).map((_, i) => {
+  const tick = document.createElement("span");
+  tick.className = "tick";
+  tick.style.left = (count === 1 ? 50 : 100 * i / (count - 1)) + "%";
+  $(".rail").append(tick);
+  return tick;
+});
+
+function updateControls() {
+  const label = playing ? "Pause" : current === last && count > 1 ? "Replay" : "Play";
+  play.setAttribute("aria-label", label);
+  play.title = label + " (Space)";
+  play.querySelector("path").setAttribute("d", playing ? "M5 4h5v16H5zM14 4h5v16h-5z" : "M6 3v18l15-9z");
+  $("#back").disabled = current === first;
+  $("#next").disabled = current === last;
+  $("#number").textContent = pad(current - first + 1);
+  range.value = current - first + 1;
+  range.setAttribute("aria-valuetext", "Week " + range.value + " of " + count + ", " + weeks[current].heading);
+  const fill = count === 1 ? 50 : 100 * (current - first) / (count - 1);
+  $(".rail").style.setProperty("--progress", fill + "%");
+  const stride = Math.max(1, Math.ceil(count * 14 / Math.max(1, range.clientWidth)));
+  ticks.forEach((tick, i) => {
+    tick.hidden = i % stride !== 0 && i < count - 1;
+    tick.style.backgroundColor = i <= current - first ? "var(--accent)" : "#51526a";
+  });
+}
+
+// Slider positions are whole weeks. Manual navigation always stops between transitions.
+function seek(index) {
+  cancelAnimationFrame(frame);
+  playing = false;
+  highlighted = null;
+  current = clamp(index, first, last);
+  showDate(current);
+  showRows(current);
+  updateControls();
+  draw(current);
+}
+
+function toggle() {
+  if (playing) return seek(current);
+  if (count === 1) return;
+  if (current === last) seek(first);
+  highlighted = null;
+  playing = true;
+  updateControls();
+  const start = current;
+  const startTime = performance.now();
+  let previousPosition;
+  function animate(now) {
+    const time = start + Math.max(0, now - startTime) / 3000;
+    const index = Math.floor(time);
+    if (index >= last) return seek(last);
+    const phase = time - index;
+    const u = reducedMotion.matches ? 0 : smooth(Math.max(0, (phase - 0.6) / 0.4));
+    const x = 3 * u * (1 - u) * (0.46 + 0.08 * u) + u ** 3;
+    const active = x < 0.5 ? index : index + 1;
+    if (current !== active) {
+      current = active;
+      showDate(current);
+      updateControls();
+    }
+    if (previousPosition !== index + x) {
+      showRows(index, x, u);
+      draw(index + x);
+      previousPosition = index + x;
+    }
+    frame = requestAnimationFrame(animate);
+  }
+  frame = requestAnimationFrame(animate);
+}
+
+function preview(event) {
+  const bounds = $(".rail").getBoundingClientRect();
+  const fraction = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
+  const i = Math.round(fraction * (count - 1));
+  const tip = $("#tip");
+  tip.textContent = "Week " + pad(i + 1) + " · " + weeks[first + i].heading;
+  tip.hidden = false;
+  const half = tip.offsetWidth / 2;
+  tip.style.left = clamp(event.clientX - range.getBoundingClientRect().left, half, range.clientWidth - half) + "px";
+}
+
+range.addEventListener("pointerdown", event => { if (playing) seek(current); preview(event) });
+range.addEventListener("pointermove", preview);
+for (const name of ["pointerleave", "pointerup", "pointercancel", "blur"]) {
+  range.addEventListener(name, () => { $("#tip").hidden = true });
+}
+range.addEventListener("input", () => seek(first + range.valueAsNumber - 1));
+play.addEventListener("click", toggle);
+$("#back").addEventListener("click", () => seek(current - 1));
+$("#next").addEventListener("click", () => seek(current + 1));
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "ArrowRight") seek(current + 1);
+  else if (event.key === "ArrowLeft") seek(current - 1);
+  else if (event.key === "Home") seek(first);
+  else if (event.key === "End") seek(last);
+  else if (event.code === "Space" && event.target.tagName !== "BUTTON") {
+    if (!event.repeat) toggle();
+  } else return;
+  event.preventDefault();
+  $("#tip").hidden = true;
+});
+rows.forEach(row => {
+  row.addEventListener("pointerenter", event => {
+    if (playing || event.pointerType === "touch") return;
+    highlighted = displayed.get(row).id;
+    draw(current);
+  });
+  row.addEventListener("pointerleave", () => {
+    if (highlighted !== null) { highlighted = null; draw(current) }
+  });
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden && playing) seek(current) });
+new ResizeObserver(() => { resizeGraph(); updateControls() }).observe(canvas);
+// A full archive opens on its latest week. A clip with earlier context opens at its start.
+resizeGraph();
+seek(first === 0 ? last : first);
+</script>
+</body>
+</html>

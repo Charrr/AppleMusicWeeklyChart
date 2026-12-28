@@ -1,8 +1,13 @@
+import io
+import json
 import unittest
+from contextlib import redirect_stdout
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+import ChartVideo
 from weekly_chart.charts import SONG_HEADER, write_csv
 from weekly_chart.history import build_timeline
 
@@ -71,3 +76,24 @@ class HistoryTests(unittest.TestCase):
         self.chart(1, "a").write_text("Album,Artist\n")
         with self.assertRaisesRegex(ValueError, "header"):
             build_timeline(self.directory)
+
+    def test_interactive_export_preserves_dates_and_untrusted_titles(self):
+        songs = self.directory / "1️⃣周榜" / "SongCharts"
+        songs.mkdir(parents=True)
+        title = '歌 </script><script>alert("hi")</script>'
+        for i in range(2):
+            chart = self.chart(i, ["abc"])
+            write_csv(chart, [("abc", 5, 15, f"Artist - {title}")], SONG_HEADER)
+            chart.rename(songs / chart.name)
+        with patch.object(ChartVideo, "WORKING", self.directory), redirect_stdout(io.StringIO()):
+            ChartVideo.main(["--interactive", "--start", "2026.03.13", "--end", "2026.03.13"])
+        folder = self.directory / "Visualization"
+        page = (folder / "Top10_2026.03.13_2026.03.13.html").read_text(encoding="utf-8")
+        self.assertNotIn(title, page)
+        self.assertNotIn("__TIMELINE__", page)
+        self.assertIn('type="range"', page)
+        data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
+        timeline = json.loads(data)
+        self.assertEqual(timeline["first"], 1)
+        self.assertEqual(timeline["weeks"][1]["songs"][0]["title"], title)
+        self.assertFalse(list(folder.glob("*.mp4")))

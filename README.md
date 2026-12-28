@@ -30,6 +30,18 @@ A track appearing for the first time contributes its full count. To link a remov
 
 Missing, empty, or malformed exports stop the comparison. The exporter leaves an `.incomplete` folder if interrupted. Retry the export that day before generating charts. Older exports have no completion marker, so check that their final batch is present.
 
+## Explore the interactive Top 10
+
+Run `python3 ChartVideo.py --interactive` for the whole archive, or choose a range of week ending dates.
+
+```sh
+python3 ChartVideo.py --interactive --start 2026.03.01 --end 2026.05.31
+```
+
+Open the resulting `WorkingFolder/Visualization/Top10_FIRST_LAST.html` in a browser. The file includes the chart data and works offline. Run the command again to include newly archived weeks. The full archive opens on the latest week, and a clip with earlier history opens on its first week.
+
+Drag the slider to pause and jump to a week. Use the left and right arrow keys to step, Home and End to jump to either end, or the play button to animate from the selected week. Playing from the last week restarts the chart. While paused, hover over a song to highlight its trail.
+
 ## Make a silent Top 10 video
 
 On macOS 13 or later with Swift installed (Xcode or Command Line Tools), run this from the project folder to render the March–May 2026 prototype.
