@@ -13,7 +13,8 @@ struct Week: Decodable {
 }
 
 struct Timeline: Decodable {
-    let first: Int
+    let first, windowWeeks: Int
+    let title: String
     let weeks: [Week]
     var count: Int { weeks.count - first }
 }
@@ -115,10 +116,10 @@ struct Chart {
             line(CGPoint(x: x, y: 66 - CGFloat(h) / 2), CGPoint(x: x, y: 66 + CGFloat(h) / 2),
                  accent, 7)
         }
-        text("Weekly Top 10", 151, 64, 59, .bold, ink, kern: -1.6)
+        text(data.title, 151, 64, 59, .bold, ink, kern: -1.6, width: 380)
         line(CGPoint(x: 554, y: 47), CGPoint(x: 554, y: 87), rgb(0x484452), 2)
         text("Charlie’s Apple Music", 589, 68, 29, .medium, rgb(0xBEB9C9), kern: -0.5)
-        text("WEEK ENDING", 1488, 69, 17, .bold, muted, align: 1, kern: 2)
+        text(data.windowWeeks == 1 ? "WEEK ENDING" : "PERIOD ENDING", 1488, 69, 17, .bold, muted, align: 1, kern: 2)
         for rank in 1...10 {
             let y = row(rank)
             line(CGPoint(x: 109, y: y), CGPoint(x: axis, y: y), rgb(0xFFFFFF, 0.085))

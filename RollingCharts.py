@@ -7,10 +7,7 @@ from tempfile import TemporaryDirectory
 
 import CsvHelper
 from weekly_chart.history import chart_date
-from weekly_chart.rolling import TrackCache, chart_windows
-
-
-FOLDERS = {1: "1️⃣周榜", 2: "2️⃣双周榜", 4: "4️⃣四周榜"}
+from weekly_chart.rolling import FOLDERS, TrackCache, chart_windows
 
 
 def main(argv=None):

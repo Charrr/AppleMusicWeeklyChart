@@ -1,4 +1,4 @@
-"""Render archived weekly Top 10s as a silent movie or an interactive chart."""
+"""Render archived weekly or rolling Top 10s as a silent movie or an interactive chart."""
 
 import argparse
 import csv
@@ -9,6 +9,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from weekly_chart.history import build_timeline, chart_date
+from weekly_chart.rolling import FOLDERS
 
 
 ROOT = Path(__file__).resolve().parent
@@ -18,6 +19,8 @@ WORKING = ROOT / "WorkingFolder"
 def write_player(timeline, output):
     """Make a standalone page that can be opened locally, including offline."""
     template = (ROOT / "visualization" / "player.html").read_text(encoding="utf-8")
+    template = template.replace("__CHART_TITLE__", timeline["title"])
+    template = template.replace("__ENDING__", "Week ending" if timeline["windowWeeks"] == 1 else "Period ending")
     # Even inside a JSON script block, a song title could close the element.
     payload = json.dumps(timeline, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -45,19 +48,28 @@ def render(timeline, output):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interactive", action="store_true", help="write a standalone HTML player")
+    parser.add_argument("--weeks", type=int, choices=sorted(FOLDERS), default=1,
+                        help="weeks of listening per chart (default: 1)")
     parser.add_argument("--start", type=chart_date, metavar="YYYY.MM.DD", help="first week ending on or after this date")
     parser.add_argument("--end", type=chart_date, metavar="YYYY.MM.DD", help="last week ending on or before this date")
     args = parser.parse_args(argv)
     try:
+        directory = WORKING / FOLDERS[args.weeks]
+        if args.weeks == 1:
+            directory /= "SongCharts"
+        destination = WORKING / "Visualization"
         timeline = build_timeline(
-            WORKING / "1️⃣周榜" / "SongCharts", args.start, args.end,
+            directory, args.start, args.end,
             WORKING / "AllExports" / "removed-duplicates.csv",
+            window_weeks=args.weeks,
+            recovered=destination / "Recovered" / f"{args.weeks}WeekCharts",
         )
         weeks = timeline["weeks"]
         start = weeks[timeline["first"]]["date"]
         end = weeks[-1]["date"]
         suffix = "html" if args.interactive else "mp4"
-        output = WORKING / "Visualization" / f"Top10_{start}_{end}.{suffix}"
+        prefix = "Top10" if args.weeks == 1 else f"Top10_{args.weeks}Week"
+        output = destination / f"{prefix}_{start}_{end}.{suffix}"
         print(f"Rendering {start} through {end}…", flush=True)
         if args.interactive:
             write_player(timeline, output)

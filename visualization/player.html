@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Weekly Top 10 · Charlie’s Apple Music</title>
+<title>__CHART_TITLE__ · Charlie’s Apple Music</title>
 <style>
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -246,10 +246,10 @@ input::-moz-range-thumb {
     <div class="heading">
       <h1><svg viewBox="0 0 62 64" aria-hidden="true">
         <path d="M4 24v16M15 14v36M26 4v56M37 17v30M48 10v44M59 21v22" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-      </svg>Weekly Top 10</h1>
+      </svg>__CHART_TITLE__</h1>
       <span>Charlie’s Apple Music</span>
     </div>
-    <div class="date"><span class="caption">Week ending</span><time aria-live="polite"></time></div>
+    <div class="date"><span class="caption">__ENDING__</span><time aria-live="polite"></time></div>
   </header>
   <section class="chart" aria-label="Top songs by listening time">
     <canvas aria-hidden="true"></canvas>
@@ -299,6 +299,7 @@ let position = first;
 let current = first;
 let playing = false;
 let frame;
+let scrub = null;
 let highlighted = null;
 let width, rowHeight, topMargin, left, step;
 
@@ -532,6 +533,11 @@ function updateControls() {
   });
 }
 
+function updateProgress() {
+  const fill = count === 1 ? 50 : 100 * (range.valueAsNumber - 1) / (count - 1);
+  $(".rail").style.setProperty("--progress", fill + "%");
+}
+
 function renderAt(value) {
   const previous = position;
   position = clamp(value, first, last);
@@ -546,9 +552,11 @@ function renderAt(value) {
   if (dateChanged || Math.floor(previous) !== index || (previous === first) !== (position === first)) {
     updateControls();
   }
-  range.value = position - first + 1;
-  const fill = count === 1 ? 50 : 100 * (position - first) / (count - 1);
-  $(".rail").style.setProperty("--progress", fill + "%");
+  // During a drag the native thumb tracks the pointer, even between frames.
+  if (!scrub) {
+    range.value = position - first + 1;
+    updateProgress();
+  }
   showRows(index, position - index);
   draw(position);
 }
@@ -559,19 +567,49 @@ function pause() {
   updateControls();
 }
 
-function seek(index) {
+function seek(value) {
+  if (playing) pause();
+  if (scrub) {
+    cancelAnimationFrame(frame);
+    scrub = null;
+  }
+  highlighted = null;
+  renderAt(value);
+}
+
+// Interpolate between pointer samples on the display clock. Retarget the
+// running frame loop so frequent input events can't keep restarting it.
+function scrubToSlider() {
   if (playing) pause();
   highlighted = null;
-  renderAt(index);
+  updateProgress();
+  const now = performance.now();
+  if (!scrub) {
+    scrub = {previous: now};
+    frame = requestAnimationFrame(followSlider);
+  }
+  scrub.target = first + (range.valueAsNumber - 1);
+  scrub.end = now + 50;
+}
+
+function followSlider(now) {
+  const {target, previous, end} = scrub;
+  if (now >= end) return seek(target);
+  const fraction = Math.max(0, now - previous) / (end - previous);
+  scrub.previous = now;
+  renderAt(position + (target - position) * fraction);
+  frame = requestAnimationFrame(followSlider);
 }
 
 function stepWeek(direction) {
-  seek(direction > 0 ? Math.floor(position) + 1 : Math.ceil(position) - 1);
+  const value = scrub?.target ?? position;
+  seek(direction > 0 ? Math.floor(value) + 1 : Math.ceil(value) - 1);
 }
 
 function toggle() {
   if (playing) return pause();
   if (count === 1) return;
+  if (scrub) seek(scrub.target);
   if (position === last) seek(first);
   highlighted = null;
   playing = true;
@@ -604,9 +642,7 @@ range.addEventListener("pointermove", preview);
 for (const name of ["pointerleave", "pointerup", "pointercancel", "blur"]) {
   range.addEventListener(name, () => { $("#tip").hidden = true });
 }
-// Drag continuously, then settle on the closest actual chart when released.
-range.addEventListener("input", () => seek(first + range.valueAsNumber - 1));
-range.addEventListener("change", () => seek(current));
+range.addEventListener("input", scrubToSlider);
 play.addEventListener("click", toggle);
 $("#back").addEventListener("click", () => stepWeek(-1));
 $("#next").addEventListener("click", () => stepWeek(1));

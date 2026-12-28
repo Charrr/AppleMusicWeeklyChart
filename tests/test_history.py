@@ -18,9 +18,9 @@ class HistoryTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.directory = Path(temp.name)
 
-    def chart(self, number, ids):
+    def chart(self, number, ids, window_weeks=1):
         end = date(2026, 3, 6) + timedelta(weeks=number)
-        start = end - timedelta(days=7)
+        start = end - timedelta(weeks=window_weeks)
         path = self.directory / f"SongChart_{end:%Y.%m.%d}_{start:%Y.%m.%d}.csv"
         rows = [(pid, 3, 10.25, f"A, B & C - 歌 - {pid}") for pid in ids]
         write_csv(path, rows, SONG_HEADER)
@@ -103,6 +103,44 @@ class HistoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "header"):
             build_timeline(self.directory)
 
+    def test_four_week_charts_advance_weekly_and_require_complete_windows(self):
+        self.chart(0, "ab", 4)
+        self.chart(2, "ba", 4)
+        with self.assertRaisesRegex(ValueError, "expected the week"):
+            build_timeline(self.directory, window_weeks=4)
+        self.chart(1, "ab")
+        with self.assertRaisesRegex(ValueError, "28-day interval"):
+            build_timeline(self.directory, window_weeks=4)
+
+    def test_four_week_player_fills_only_missing_dates_and_keeps_weekly_output(self):
+        archive = self.directory / "4️⃣四周榜"
+        output = self.directory / "Visualization"
+        recovered = output / "Recovered" / "4WeekCharts"
+        archive.mkdir()
+        recovered.mkdir(parents=True)
+        for i, ids in enumerate(["ab", "ba", "ab", "ca"]):
+            chart = self.chart(i, ids, 4)
+            chart.rename((recovered if i == 1 else archive) / chart.name)
+        # A stale rebuild and extra dates must not alter the original archive.
+        for i in [-1, 2, 4]:
+            chart = self.chart(i, "z", 4)
+            chart.rename(recovered / chart.name)
+        (archive / "ArtistChart_2026.03.06_2026.02.06.csv").write_text("12,Artist")
+        weekly = output / "Top10_2026.03.06_2026.03.27.html"
+        weekly.write_text("weekly player")
+        with patch.object(ChartVideo, "WORKING", self.directory), redirect_stdout(io.StringIO()):
+            ChartVideo.main(["--interactive", "--weeks", "4"])
+        self.assertEqual(weekly.read_text(), "weekly player")
+        page = (output / "Top10_4Week_2026.03.06_2026.03.27.html").read_text(encoding="utf-8")
+        self.assertIn("4-Week Top 10</h1>", page)
+        self.assertIn("Period ending", page)
+        data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
+        weeks = json.loads(data)["weeks"]
+        self.assertEqual([w["songs"][0]["id"] for w in weeks], ["a", "b", "a", "c"])
+        self.assertEqual([w["songs"][0]["move"] for w in weeks], ["NEW", "1", "1", "NEW"])
+        self.assertEqual(weeks[0]["songs"][0]["color"], artist_color("A"))
+        self.assertEqual(len(list(archive.glob("SongChart_*.csv"))), 3)
+
     def test_interactive_export_preserves_dates_and_untrusted_titles(self):
         songs = self.directory / "1️⃣周榜" / "SongCharts"
         songs.mkdir(parents=True)
@@ -117,6 +155,7 @@ class HistoryTests(unittest.TestCase):
         page = (folder / "Top10_2026.03.13_2026.03.13.html").read_text(encoding="utf-8")
         self.assertNotIn(title, page)
         self.assertNotIn("__TIMELINE__", page)
+        self.assertIn("Weekly Top 10</h1>", page)
         self.assertIn('type="range"', page)
         data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
         timeline = json.loads(data)

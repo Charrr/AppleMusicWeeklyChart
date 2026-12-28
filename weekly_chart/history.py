@@ -76,21 +76,31 @@ def set_slopes(weeks):
                     song["slope"] = 2 * left * right / (left + right)
 
 
-def build_timeline(directory, start=None, end=None, duplicates=None):
+def build_timeline(directory, start=None, end=None, duplicates=None, *, window_weeks=1, recovered=None):
     """Load prior weeks for accurate re-entry flags and the opening frame's history."""
     originals = read_removed_duplicates(duplicates) if duplicates else {}
+    paths = {p.name: p for p in Path(directory).glob("SongChart_*.csv")}
+    # Rebuilt charts may fill interior gaps, never replace or extend the archive.
+    if recovered is not None and paths:
+        earliest, latest = min(paths), max(paths)
+        for path in Path(recovered).glob("SongChart_*.csv"):
+            if earliest < path.name < latest:
+                paths.setdefault(path.name, path)
+
     weeks = []
     seen = set()
     previous = {}
     last = None
     first = None
-    for path in sorted(Path(directory).glob("SongChart_*.csv")):
+    for name in sorted(paths):
+        path = paths[name]
         _, to_date, from_date = path.stem.split("_")
         day = chart_date(to_date)
         if end and day > end:
             break
-        if day - chart_date(from_date) != timedelta(days=7):
-            raise ValueError(f"{path}: expected a seven-day interval")
+        if day - chart_date(from_date) != timedelta(weeks=window_weeks):
+            raise ValueError(f"{path}: expected a {window_weeks * 7}-day interval")
+        # A rolling chart covers several weeks but still advances one week at a time.
         if last and day - last != timedelta(days=7):
             raise ValueError(f"{path}: expected the week following {last}")
         if first is None and (not start or day >= start):
@@ -118,4 +128,5 @@ def build_timeline(directory, start=None, end=None, duplicates=None):
         raise ValueError(f"No weekly song charts for this date range in {directory}")
     begin = max(0, first - TRAIL_WEEKS)
     set_slopes(weeks)
-    return dict(first=first - begin, weeks=weeks[begin:])
+    title = "Weekly Top 10" if window_weeks == 1 else f"{window_weeks}-Week Top 10"
+    return dict(first=first - begin, weeks=weeks[begin:], title=title, windowWeeks=window_weeks)

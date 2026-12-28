@@ -9,6 +9,9 @@ from .charts import MIN_PLAYCOUNT, SONG_HEADER, TrackInfo
 from .music import get_track_metadata
 
 
+FOLDERS = {1: "1️⃣周榜", 2: "2️⃣双周榜", 4: "4️⃣四周榜"}
+
+
 def chart_windows(weeks, start, end):
     """The first date is a baseline. Each successive comparison moves seven days."""
     if weeks < 1:

@@ -58,9 +58,19 @@ python3 ChartVideo.py --interactive --start 2026.03.01 --end 2026.05.31
 
 Open the resulting `WorkingFolder/Visualization/Top10_FIRST_LAST.html` in a browser. The file includes the chart data and works offline. Run the command again to include newly archived weeks. The full archive opens on the latest week, and a clip with earlier history opens on its first week.
 
-The timeline scrolls at a steady speed. Pause and resume at any point, or drag the slider and release it to snap to the nearest week. Use the left and right arrow keys to step through individual charts and Home and End to jump to either end. Playing from the last week restarts the chart. While paused, hover over a song to highlight its trail.
+Drag the slider to move smoothly in either direction. Release it anywhere between weeks and press Play to continue from that exact point. The week number and date show the nearest chart. Use the left and right arrow keys to step through individual weeks and Home and End to jump to either end. Playing from the last week restarts the chart. While paused, hover over a song to highlight its trail.
 
 The player and video use the same color for all songs by the first credited artist, including collaborations. Colors stay consistent across date ranges. Each track keeps its own line, and the label shows the full artist credit.
+
+### Four-week Top 10
+
+```sh
+python3 ChartVideo.py --interactive --weeks 4
+```
+
+Each point ranks the previous 28 days by listening minutes. Chart dates are seven days apart, so adjacent charts share three weeks of listening. The player reads the song CSVs in `WorkingFolder/4️⃣四周榜/` and writes `WorkingFolder/Visualization/Top10_4Week_FIRST_LAST.html`. Use `--start` and `--end` to select chart ending dates. Omit `--interactive` for a silent movie.
+
+To fill gaps without editing the archive, put rebuilt song CSVs in `WorkingFolder/Visualization/Recovered/4WeekCharts/`. The player uses them only for missing dates between the first and last archived charts. Original files take precedence. To rebuild the four charts ending January 2–23, 2026 from the saved snapshots, run `python3 RollingCharts.py 4 2025.12.05 2026.01.23 --output WorkingFolder/Visualization/Recovered/4WeekCharts --overwrite` and regenerate the player.
 
 ## Make a silent Top 10 video
 
