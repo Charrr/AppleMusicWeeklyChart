@@ -109,12 +109,12 @@ ol {
   place-items: center;
   height: var(--badge);
   border-radius: 50%;
-  color: #0b0b13;
+  color: rgb(11 11 19 / var(--number-opacity, 1));
+  transform: scale(calc(0.45 + 0.55 * var(--number-opacity, 1)));
   font-weight: 820;
   background-color: var(--color);
   box-shadow: 0 0 0 3px #0b0b13;
 }
-.rank.moving { color: transparent; transform: scale(0.52) }
 .leader .rank {
   box-shadow: 0 0 0 3px #0b0b13, 0 0 1.1em color-mix(in srgb, var(--color) 50%, transparent);
 }
@@ -273,7 +273,7 @@ input::-moz-range-thumb {
     <label for="week">Week <span id="number"></span> / <span id="count"></span></label>
     <div class="timeline">
       <div class="rail" aria-hidden="true"></div>
-      <input id="week" type="range" min="1" step="1" value="1" aria-label="Week">
+      <input id="week" type="range" min="1" step="any" value="1" aria-label="Week">
       <div class="ends" aria-hidden="true"><span></span><span></span></div>
       <div id="tip" hidden></div>
     </div>
@@ -290,11 +290,12 @@ const range = $("#week");
 const play = $("#play");
 const canvas = $("canvas");
 const ctx = canvas.getContext("2d");
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const pad = n => String(n).padStart(2, "0");
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const smooth = n => n * n * (3 - 2 * n);
 const byId = weeks.map(week => new Map(week.songs.map(song => [song.id, song])));
+// Only the label is rounded to a week. The graph and thumb use fractional weeks.
+let position = first;
 let current = first;
 let playing = false;
 let frame;
@@ -342,7 +343,7 @@ const drop = (rank, entering) => rank === 10 ? 0.32 : entering ? 0.56 : 0.38;
 
 // Continuing songs follow their curves. Stagger entries and exits by rank so
 // a complete turnover never blanks the whole list during playback.
-function showRows(index, x = 0, u = 0) {
+function showRows(index, x) {
   const items = [];
   if (x === 0) {
     for (const song of weeks[index].songs) items.push({song, rank: song.rank, opacity: 1});
@@ -350,8 +351,12 @@ function showRows(index, x = 0, u = 0) {
     for (const song of weeks[index].songs) {
       const next = byId[index + 1].get(song.id);
       if (next) {
-        const rank = song.rank + (next.rank - song.rank) * smooth(u);
-        items.push({song: x < 0.5 ? song : next, rank, opacity: 1});
+        // Evaluate the same cubic drawn below. The shared slope carries a
+        // rising or falling song smoothly through the weekly sample.
+        const rank = song.rank + (next.rank - song.rank) * smooth(x)
+          + x * (1 - x) * ((1 - x) * song.slope - x * next.slope);
+        const number = song.rank === next.rank ? 1 : smooth(clamp((Math.abs(x - 0.5) - 0.18) / 0.15, 0, 1));
+        items.push({song: x < 0.5 ? song : next, rank, opacity: 1, number});
       }
     }
     for (const entering of [false, true]) {
@@ -376,9 +381,9 @@ function showRows(index, x = 0, u = 0) {
       item.opacity *= 1 - items[j].opacity * (1 - smooth(clamp((distance - 0.65) / 0.32, 0, 1)));
     }
     labelSong(row, item.song);
-    row.style.top = (item.rank - 1) * 10 + "%";
+    row.style.transform = "translateY(" + (item.rank - 1) * 100 + "%)";
     row.style.opacity = item.opacity;
-    row.firstChild.classList.toggle("moving", Math.abs(item.rank - item.song.rank) > 0.45);
+    row.firstChild.style.setProperty("--number-opacity", item.number ?? 1);
   });
 }
 
@@ -396,7 +401,7 @@ function resizeGraph() {
   ctx.lineCap = "round";
   left = width > 240 ? 48 : 17;
   step = (width - left) / 4;
-  draw(current);
+  draw(position);
 }
 
 const y = rank => topMargin + (rank - 0.5) * rowHeight;
@@ -441,16 +446,17 @@ function draw(position) {
   const from = Math.max(0, Math.floor(position) - 4);
   const to = Math.ceil(position);
   const column = i => width - (position - i) * step;
-  let labelEnd = 0;
+  const labelStride = Math.max(1, Math.ceil((font * 3.5 + 6) / step));
   for (let i = from; i <= to; i++) {
     const x = column(i);
     path([x, topMargin, x, y(10) + rowHeight / 3], "#ffffff10", 1);
     const label = step > 64 ? weeks[i].label : weeks[i].date.slice(5).replace(".", "/");
     const half = ctx.measureText(label).width / 2;
-    const labelX = Math.max(x, left * 0.4 + half);
-    if (x >= left - 12 && labelX - half >= labelEnd && labelX + half < width - 18) {
-      ctx.fillText(label, labelX, topMargin / 2);
-      labelEnd = labelX + half + 8;
+    if (i % labelStride === 0) {
+      const room = Math.min(x - left * 0.4 - half, width - x - half - 16);
+      ctx.globalAlpha = smooth(clamp(room / 12, 0, 1));
+      ctx.fillText(label, x, topMargin / 2);
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -469,7 +475,9 @@ function draw(position) {
             continue;
           }
           const a = y(song.rank), b = y(destination.rank);
-          const curve = [x - step, a, x - step * 0.54, a, x - step * 0.46, b, x, b];
+          const curve = [x - step, a,
+            x - 2 * step / 3, a + rowHeight * song.slope / 3,
+            x - step / 3, b - rowHeight * destination.slope / 3, x, b];
           path(curve, "#0b0b13", weight * 2);
           path(curve, "#" + song.color, weight);
         }
@@ -477,6 +485,14 @@ function draw(position) {
       for (const song of weeks[i].songs) {
         if (!include(song)) continue;
         if (i > 0 && !byId[i - 1].has(song.id)) tail(song, x, true, weight);
+      }
+    }
+    // Draw the week dots above both adjoining segments.
+    for (let i = from; i <= position; i++) {
+      const x = column(i);
+      ctx.globalAlpha = focused ? 1 : highlighted !== null ? 0.16 : 1 - 0.1 * (position - i);
+      for (const song of weeks[i].songs) {
+        if (!include(song)) continue;
         ctx.beginPath();
         ctx.arc(x, y(song.rank), weight * (focused ? 1.8 : 1.15), 0, 2 * Math.PI);
         ctx.fillStyle = "#" + song.color;
@@ -501,64 +517,72 @@ const ticks = weeks.slice(first).map((_, i) => {
 });
 
 function updateControls() {
-  const label = playing ? "Pause" : current === last && count > 1 ? "Replay" : "Play";
+  const label = playing ? "Pause" : position === last && count > 1 ? "Replay" : "Play";
   play.setAttribute("aria-label", label);
   play.title = label + " (Space)";
   play.querySelector("path").setAttribute("d", playing ? "M5 4h5v16H5zM14 4h5v16h-5z" : "M6 3v18l15-9z");
-  $("#back").disabled = current === first;
-  $("#next").disabled = current === last;
+  $("#back").disabled = position === first;
+  $("#next").disabled = position === last;
   $("#number").textContent = pad(current - first + 1);
-  range.value = current - first + 1;
-  range.setAttribute("aria-valuetext", "Week " + range.value + " of " + count + ", " + weeks[current].heading);
-  const fill = count === 1 ? 50 : 100 * (current - first) / (count - 1);
-  $(".rail").style.setProperty("--progress", fill + "%");
+  range.setAttribute("aria-valuetext", "Week " + (current - first + 1) + " of " + count + ", " + weeks[current].heading);
   const stride = Math.max(1, Math.ceil(count * 14 / Math.max(1, range.clientWidth)));
   ticks.forEach((tick, i) => {
     tick.hidden = i % stride !== 0 && i < count - 1;
-    tick.style.backgroundColor = i <= current - first ? "var(--accent)" : "#51526a";
+    tick.style.backgroundColor = i <= position - first ? "var(--accent)" : "#51526a";
   });
 }
 
-// Slider positions are whole weeks. Manual navigation always stops between transitions.
-function seek(index) {
+function renderAt(value) {
+  const previous = position;
+  position = clamp(value, first, last);
+  const index = Math.floor(position);
+  const active = Math.round(position);
+  const dateChanged = current !== active;
+  if (dateChanged) {
+    current = active;
+    showDate(current);
+  }
+  // The thumb can cross a tick without changing the nearest week's label.
+  if (dateChanged || Math.floor(previous) !== index || (previous === first) !== (position === first)) {
+    updateControls();
+  }
+  range.value = position - first + 1;
+  const fill = count === 1 ? 50 : 100 * (position - first) / (count - 1);
+  $(".rail").style.setProperty("--progress", fill + "%");
+  showRows(index, position - index);
+  draw(position);
+}
+
+function pause() {
   cancelAnimationFrame(frame);
   playing = false;
-  highlighted = null;
-  current = clamp(index, first, last);
-  showDate(current);
-  showRows(current);
   updateControls();
-  draw(current);
+}
+
+function seek(index) {
+  if (playing) pause();
+  highlighted = null;
+  renderAt(index);
+}
+
+function stepWeek(direction) {
+  seek(direction > 0 ? Math.floor(position) + 1 : Math.ceil(position) - 1);
 }
 
 function toggle() {
-  if (playing) return seek(current);
+  if (playing) return pause();
   if (count === 1) return;
-  if (current === last) seek(first);
+  if (position === last) seek(first);
   highlighted = null;
   playing = true;
   updateControls();
-  const start = current;
+  const start = position;
   const startTime = performance.now();
-  let previousPosition;
+  // Keep the movie's total duration, with no dwell or easing on the time axis.
+  const weeksPerMs = (count - 1) / (count * 3000);
   function animate(now) {
-    const time = start + Math.max(0, now - startTime) / 3000;
-    const index = Math.floor(time);
-    if (index >= last) return seek(last);
-    const phase = time - index;
-    const u = reducedMotion.matches ? 0 : smooth(Math.max(0, (phase - 0.6) / 0.4));
-    const x = 3 * u * (1 - u) * (0.46 + 0.08 * u) + u ** 3;
-    const active = x < 0.5 ? index : index + 1;
-    if (current !== active) {
-      current = active;
-      showDate(current);
-      updateControls();
-    }
-    if (previousPosition !== index + x) {
-      showRows(index, x, u);
-      draw(index + x);
-      previousPosition = index + x;
-    }
+    renderAt(start + Math.max(0, now - startTime) * weeksPerMs);
+    if (position === last) return pause();
     frame = requestAnimationFrame(animate);
   }
   frame = requestAnimationFrame(animate);
@@ -575,19 +599,21 @@ function preview(event) {
   tip.style.left = clamp(event.clientX - range.getBoundingClientRect().left, half, range.clientWidth - half) + "px";
 }
 
-range.addEventListener("pointerdown", event => { if (playing) seek(current); preview(event) });
+range.addEventListener("pointerdown", event => { if (playing) pause(); preview(event) });
 range.addEventListener("pointermove", preview);
 for (const name of ["pointerleave", "pointerup", "pointercancel", "blur"]) {
   range.addEventListener(name, () => { $("#tip").hidden = true });
 }
+// Drag continuously, then settle on the closest actual chart when released.
 range.addEventListener("input", () => seek(first + range.valueAsNumber - 1));
+range.addEventListener("change", () => seek(current));
 play.addEventListener("click", toggle);
-$("#back").addEventListener("click", () => seek(current - 1));
-$("#next").addEventListener("click", () => seek(current + 1));
+$("#back").addEventListener("click", () => stepWeek(-1));
+$("#next").addEventListener("click", () => stepWeek(1));
 document.addEventListener("keydown", event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.key === "ArrowRight") seek(current + 1);
-  else if (event.key === "ArrowLeft") seek(current - 1);
+  if (event.key === "ArrowRight" || event.key === "ArrowUp") stepWeek(1);
+  else if (event.key === "ArrowLeft" || event.key === "ArrowDown") stepWeek(-1);
   else if (event.key === "Home") seek(first);
   else if (event.key === "End") seek(last);
   else if (event.code === "Space" && event.target.tagName !== "BUTTON") {
@@ -600,16 +626,17 @@ rows.forEach(row => {
   row.addEventListener("pointerenter", event => {
     if (playing || event.pointerType === "touch") return;
     highlighted = displayed.get(row).id;
-    draw(current);
+    draw(position);
   });
   row.addEventListener("pointerleave", () => {
-    if (highlighted !== null) { highlighted = null; draw(current) }
+    if (highlighted !== null) { highlighted = null; draw(position) }
   });
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden && playing) seek(current) });
+document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause() });
 new ResizeObserver(() => { resizeGraph(); updateControls() }).observe(canvas);
 // A full archive opens on its latest week. A clip with earlier context opens at its start.
 resizeGraph();
+showDate(first);
 seek(first === 0 ? last : first);
 </script>
 </body>

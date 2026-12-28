@@ -4,6 +4,7 @@ struct Song: Decodable {
     let id, title, artist, move, color: String
     let rank: Int
     let minutes: Double
+    let slope: CGFloat
 }
 
 struct Week: Decodable {
@@ -37,7 +38,26 @@ private let accent = rgb(0xFF526F)
 private let dark = rgb(0x0B0B13)
 private let axis: CGFloat = 1004
 private let step: CGFloat = 213
-private func row(_ rank: Int) -> CGFloat { 222 + CGFloat(rank - 1) * 82 }
+private let rowSpacing: CGFloat = 82
+private func row(_ rank: Int) -> CGFloat { 222 + CGFloat(rank - 1) * rowSpacing }
+
+// Equally spaced control points make the horizontal coordinate linear in time.
+private struct Segment {
+    let start, end, control1, control2: CGFloat
+
+    init(_ song: Song, _ next: Song) {
+        start = row(song.rank)
+        end = row(next.rank)
+        control1 = start + rowSpacing * song.slope / 3
+        control2 = end - rowSpacing * next.slope / 3
+    }
+
+    func height(at t: CGFloat) -> CGFloat {
+        let v = 1 - t
+        return v * v * v * start + 3 * v * v * t * control1
+             + 3 * v * t * t * control2 + t * t * t * end
+    }
+}
 
 // Layout is in 1920 × 1080 points, measured from the top left.
 struct Chart {
@@ -154,12 +174,12 @@ struct Chart {
         }
         for song in before.songs {
             guard let dest = next[song.id] else { continue }
-            let y = row(song.rank), end = row(dest.rank)
+            let segment = Segment(song, dest)
             let path = CGMutablePath()
-            path.move(to: CGPoint(x: x, y: y))
-            path.addCurve(to: CGPoint(x: x + step, y: end),
-                control1: CGPoint(x: x + step * 0.46, y: y),
-                control2: CGPoint(x: x + step * 0.54, y: end))
+            path.move(to: CGPoint(x: x, y: segment.start))
+            path.addCurve(to: CGPoint(x: x + step, y: segment.end),
+                control1: CGPoint(x: x + step / 3, y: segment.control1),
+                control2: CGPoint(x: x + 2 * step / 3, y: segment.control2))
             stroke(path, tint(song))
         }
     }
@@ -235,13 +255,13 @@ struct Chart {
         let y, opacity, rankOpacity: CGFloat
     }
 
-    private func markers(_ before: Week, _ after: Week, x: CGFloat, y: CGFloat) {
+    private func markers(_ before: Week, _ after: Week, x: CGFloat) {
         var items: [Marker] = []
         let prior = Set(before.songs.map(\.id))
         let next = Dictionary(uniqueKeysWithValues: after.songs.map { ($0.id, $0) })
         for song in before.songs {
             guard let dest = next[song.id] else { continue }
-            let height = row(song.rank) + (row(dest.rank) - row(song.rank)) * y
+            let height = Segment(song, dest).height(at: x)
             // The old and new occupants of a rank can both be in flight.
             let number = song.rank == dest.rank ? 1 : smooth((abs(x - 0.5) - 0.18) / 0.15)
             items.append(Marker(song: x < 0.5 ? song : dest, y: height,
@@ -301,11 +321,11 @@ struct Chart {
         let y: CGFloat = 1031
         text(String(format: "WEEK  %02d  /  %02d", index + 1, data.count), 65, y, 18, .bold,
              rgb(0xB8B8CB), kern: 1.2, digits: true)
-        let width = 1582 / CGFloat(data.count)
+        let width = 1582 / CGFloat(max(1, data.count - 1))
         let x = 274 + fraction * 1582
         line(CGPoint(x: 274, y: y), CGPoint(x: 1856, y: y), rgb(0x343448), 4)
         line(CGPoint(x: 274, y: y), CGPoint(x: x, y: y), accent, 4)
-        for n in 0...data.count {
+        for n in 0..<data.count {
             let tick = 274 + CGFloat(n) * width
             circle(tick, y, 4.5, tick <= x ? accent : rgb(0x50516A))
         }
@@ -315,20 +335,19 @@ struct Chart {
     func draw(frame: Int, perWeek: Int) {
         ctx.translateBy(x: 0, y: 1080)
         ctx.scaleBy(x: 1, y: -1)
-        let index = data.first + frame / perWeek
-        let phase = CGFloat(frame % perWeek) / CGFloat(perWeek)
+        // Spread the first-to-last journey over the whole movie, with no weekly holds.
+        let fraction = CGFloat(frame) / CGFloat(data.count * perWeek - 1)
+        let position = CGFloat(data.first) + fraction * CGFloat(data.count - 1)
+        let index = Int(position)
         let following = min(index + 1, data.weeks.count - 1)
-        let u = index == following ? 0 : smooth((phase - 0.50) / 0.50)
-        // Evaluate the same cubic Bézier as the trail, keeping the marker on its tip.
-        let t = 3 * u * (1 - u) * (0.46 * (1 - u) + 0.54 * u) + u * u * u
+        let t = position - CGFloat(index)
         background()
-        graph(CGFloat(index) + t)
+        graph(position)
         text("RANK", axis, 150, 17, .bold, muted, align: 0.5, kern: 1.8)
         let current = t < 0.5 ? index : following
         let lift = 1 - smooth(abs(t - 0.5) / 0.13)
         date(data.weeks[current], shift: (t < 0.5 ? -10 : 10) * lift)
-        markers(data.weeks[index], data.weeks[following], x: t, y: smooth(u))
-        progress(current - data.first,
-                 fraction: CGFloat(frame) / CGFloat(perWeek * data.count - 1))
+        markers(data.weeks[index], data.weeks[following], x: t)
+        progress(current - data.first, fraction: fraction)
     }
 }

@@ -40,7 +40,9 @@ python3 ChartVideo.py --interactive --start 2026.03.01 --end 2026.05.31
 
 Open the resulting `WorkingFolder/Visualization/Top10_FIRST_LAST.html` in a browser. The file includes the chart data and works offline. Run the command again to include newly archived weeks. The full archive opens on the latest week, and a clip with earlier history opens on its first week.
 
-Drag the slider to pause and jump to a week. Use the left and right arrow keys to step, Home and End to jump to either end, or the play button to animate from the selected week. Playing from the last week restarts the chart. While paused, hover over a song to highlight its trail.
+The timeline scrolls at a steady speed. Pause and resume at any point, or drag the slider and release it to snap to the nearest week. Use the left and right arrow keys to step through individual charts and Home and End to jump to either end. Playing from the last week restarts the chart. While paused, hover over a song to highlight its trail.
+
+The player and video use the same color for all songs by the first credited artist, including collaborations. Colors stay consistent across date ranges. Each track keeps its own line, and the label shows the full artist credit.
 
 ## Make a silent Top 10 video
 
@@ -52,7 +54,7 @@ python3 ChartVideo.py --start 2026.03.01 --end 2026.05.31
 
 The script reads `WorkingFolder/1️⃣周榜/SongCharts/` in order by week ending date. Both date bounds are inclusive. Omit both to render the entire archive. The renderer uses Core Graphics and AVFoundation without opening Music. It writes a silent 1080p, 60 fps H.264 movie to `WorkingFolder/Visualization/Top10_FIRST_LAST.mp4`, with three seconds per week. Rerunning the same range replaces the movie after a successful export.
 
-Each colored line follows a song across consecutive Top 10 appearances. The opening frame includes up to four previous weeks. `NEW` marks a song’s first Top 10 appearance in the archive and `RE` marks a return. Arrows show how far a song moved since last week. A week with fewer than ten qualifying songs leaves the remaining positions empty.
+Each line follows a song across consecutive Top 10 appearances. The opening frame includes up to four previous weeks. `NEW` marks a song’s first Top 10 appearance in the archive and `RE` marks a return. Arrows show how far a song moved since last week. A week with fewer than ten qualifying songs leaves the remaining positions empty.
 
 ## Other commands
 

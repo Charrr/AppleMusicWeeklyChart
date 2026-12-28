@@ -2,6 +2,7 @@
 
 import csv
 import re
+import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,16 @@ GROUP_NAMES = (
 # Match known names first, even inside a longer "A, B & C" credit.
 _NAMES = "|".join(map(re.escape, GROUP_NAMES))
 _CREDIT = re.compile(rf"(?:^|, | & )({_NAMES}|.+?)(?=, | & |$)")
+_LEAD_CREDIT = re.compile(rf"({_NAMES}|.+?)(?=,| (?:&|feat\.?|ft\.?|featuring) |$)", re.IGNORECASE)
+_ALIAS_KEYS = {name.casefold(): alias.casefold() for name, alias in ARTIST_ALIASES.items()}
+
+
+def first_artist_key(credit):
+    """Match the first billing, preserving known names like Tyler, The Creator."""
+    credit = unicodedata.normalize("NFC", " ".join(credit.split()))
+    match = _LEAD_CREDIT.match(credit)
+    name = (match.group(1) if match else credit).casefold()
+    return _ALIAS_KEYS.get(name, name)
 
 
 @dataclass(frozen=True)

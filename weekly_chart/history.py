@@ -2,20 +2,25 @@
 
 import csv
 import math
-from collections import Counter, defaultdict
+from colorsys import hls_to_rgb
 from datetime import datetime, timedelta
 from pathlib import Path
+from zlib import crc32
 
-from .charts import SONG_HEADER
+from .charts import SONG_HEADER, first_artist_key
 from .exports import read_removed_duplicates
 
 
 DATE_FORMAT = "%Y.%m.%d"
 TRAIL_WEEKS = 4
-PALETTE = (
-    "FF6188", "58D5FF", "FFC460", "9C91FF", "54E3AE", "FF915A", "E989FF",
-    "659AFF", "D1E961", "44E6E0", "FF7770", "7BEB83", "F2ABCD", "C4ABFF", "57BFA2", "FBE488",
-)
+
+
+def artist_color(credit):
+    """Give each lead artist a stable, bright color independently of the date range."""
+    value = crc32(first_artist_key(credit).encode("utf-8"))
+    hue = (value % 10000) / 10000
+    lightness = 0.66 + (value >> 24) / 255 * 0.10
+    return "".join(f"{round(c * 255):02X}" for c in hls_to_rgb(hue, lightness, 0.88))
 
 
 def chart_date(value):
@@ -53,32 +58,22 @@ def read_top_ten(path, originals):
     return songs
 
 
-def assign_colors(weeks):
-    """Keep long runs recognizable and avoid reusing a color in the same week."""
-    appearances = defaultdict(list)
-    for index, week in enumerate(weeks):
-        for song in week["songs"]:
-            appearances[song["id"]].append(index)
-
-    used = [set() for week in weeks]
-    colors = {}
-    for pid in sorted(appearances, key=lambda key: -len(appearances[key])):
-        # A simultaneous appearance matters more than a nearby one.
-        concurrent = Counter()
-        nearby = Counter()
-        for index in appearances[pid]:
-            concurrent.update(used[index])
-            left = max(0, index - TRAIL_WEEKS)
-            right = min(len(weeks), index + TRAIL_WEEKS + 1)
-            for other in range(left, right):
-                for color in used[other]:
-                    nearby[color] += TRAIL_WEEKS + 1 - abs(index - other)
-        colors[pid] = min(PALETTE, key=lambda color: (concurrent[color], nearby[color]))
-        for index in appearances[pid]:
-            used[index].add(colors[pid])
-    for week in weeks:
-        for song in week["songs"]:
-            song["color"] = colors[song["id"]]
+def set_slopes(weeks):
+    """Match the slope on both sides of each week without overshooting a rank."""
+    by_id = [{s["id"]: s for s in week["songs"]} for week in weeks]
+    for i, songs in enumerate(by_id):
+        for pid, song in songs.items():
+            song["slope"] = 0
+            if i == 0 or i == len(weeks) - 1:
+                continue
+            before, after = by_id[i - 1].get(pid), by_id[i + 1].get(pid)
+            if before and after:
+                left = song["rank"] - before["rank"]
+                right = after["rank"] - song["rank"]
+                # A harmonic mean gives a continuous tangent on monotone runs.
+                # Flatten only at a turn, a level section or a gap.
+                if left * right > 0:
+                    song["slope"] = 2 * left * right / (left + right)
 
 
 def build_timeline(directory, start=None, end=None, duplicates=None):
@@ -104,6 +99,7 @@ def build_timeline(directory, start=None, end=None, duplicates=None):
         songs = read_top_ten(path, originals)
         for song in songs:
             pid = song["id"]
+            song["color"] = artist_color(song["artist"])
             if pid in previous:
                 song["move"] = str(previous[pid] - song["rank"])
             else:
@@ -121,6 +117,5 @@ def build_timeline(directory, start=None, end=None, duplicates=None):
     if first is None:
         raise ValueError(f"No weekly song charts for this date range in {directory}")
     begin = max(0, first - TRAIL_WEEKS)
-    weeks = weeks[begin:]
-    assign_colors(weeks)
-    return dict(first=first - begin, weeks=weeks)
+    set_slopes(weeks)
+    return dict(first=first - begin, weeks=weeks[begin:])

@@ -8,8 +8,8 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import ChartVideo
-from weekly_chart.charts import SONG_HEADER, write_csv
-from weekly_chart.history import build_timeline
+from weekly_chart.charts import SONG_HEADER, first_artist_key, write_csv
+from weekly_chart.history import artist_color, build_timeline
 
 
 class HistoryTests(unittest.TestCase):
@@ -36,9 +36,35 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual([s["move"] for s in second["songs"]], ["2", "0", "-2", "NEW"])
         self.assertEqual(third["songs"][0]["move"], "RE")
         self.assertEqual(first["songs"][3]["color"], third["songs"][0]["color"])
-        self.assertEqual(len({s["color"] for s in first["songs"]}), 10)
+        self.assertEqual({s["color"] for s in first["songs"]}, {artist_color("A")})
         song = second["songs"][2]
         self.assertEqual((song["rank"], song["artist"], song["title"]), (3, "A, B & C", "歌 - a"))
+
+    def test_lead_artist_colors_are_stable_across_tracks_and_clips(self):
+        songs = [
+            ("a", 9, 18, "ROSALÍA - Solo"),
+            ("b", 7, 14, "ROSALÍA, Björk & Yves Tumor - Trio"),
+            ("c", 6, 12, "Björk & ROSALÍA - Duet"),
+        ]
+        write_csv(self.chart(0, "a"), songs, SONG_HEADER)
+        self.chart(1, "z")
+        full = build_timeline(self.directory)["weeks"][0]["songs"]
+        clip = build_timeline(self.directory, end=date(2026, 3, 6))["weeks"][0]["songs"]
+        self.assertEqual(full[0]["color"], full[1]["color"])
+        self.assertNotEqual(full[1]["color"], full[2]["color"])
+        self.assertEqual(clip[1]["color"], full[0]["color"])
+        self.assertEqual(full[1]["artist"], "ROSALÍA, Björk & Yves Tumor")
+        self.assertEqual(artist_color("rosali\u0301a feat. A"), full[0]["color"])
+        self.assertEqual(artist_color("Marina And The Diamonds"), artist_color("MARINA"))
+        self.assertEqual(first_artist_key("Tyler, The Creator, A & B"), "tyler, the creator")
+        self.assertEqual(first_artist_key("Years & Years & A"), "years & years")
+
+    def test_slope_continues_through_a_climb_but_flattens_at_turns_and_gaps(self):
+        for i, ids in enumerate(["bcda", "bca", "a", "ba", "b", "a"]):
+            self.chart(i, ids)
+        weeks = build_timeline(self.directory)["weeks"]
+        slopes = [s["slope"] for w in weeks for s in w["songs"] if s["id"] == "a"]
+        self.assertEqual(slopes, [0, -4 / 3, 0, 0, 0])
 
     def test_range_uses_history_beyond_four_visible_weeks(self):
         self.chart(0, "a")
