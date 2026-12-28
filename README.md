@@ -30,6 +30,18 @@ A track appearing for the first time contributes its full count. To link a remov
 
 Missing, empty, or malformed exports stop the comparison. The exporter leaves an `.incomplete` folder if interrupted. Retry the export that day before generating charts. Older exports have no completion marker, so check that their final batch is present.
 
+## Make a silent Top 10 video
+
+On macOS 13 or later with Swift installed (Xcode or Command Line Tools), run this from the project folder to render the March–May 2026 prototype.
+
+```sh
+python3 ChartVideo.py --start 2026.03.01 --end 2026.05.31
+```
+
+The script reads `WorkingFolder/1️⃣周榜/SongCharts/` in order by week ending date. Both date bounds are inclusive. Omit both to render the entire archive. The renderer uses Core Graphics and AVFoundation without opening Music. It writes a silent 1080p, 60 fps H.264 movie to `WorkingFolder/Visualization/Top10_FIRST_LAST.mp4`, with three seconds per week. Rerunning the same range replaces the movie after a successful export.
+
+Each colored line follows a song across consecutive Top 10 appearances. The opening frame includes up to four previous weeks. `NEW` marks a song’s first Top 10 appearance in the archive and `RE` marks a return. Arrows show how far a song moved since last week. A week with fewer than ten qualifying songs leaves the remaining positions empty.
+
 ## Other commands
 
 | Command | What it does |
