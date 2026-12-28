@@ -1,10 +1,23 @@
 import AppKit
+import ImageIO
 
 struct Song: Decodable {
     let id, title, artist, move, color: String
     let rank: Int
+    let cover: Int?
     let minutes: Double
     let slope: CGFloat
+}
+
+// Decode each shared thumbnail once for the entire movie.
+struct Cover: Decodable {
+    let image: CGImage?
+
+    init(from decoder: Decoder) throws {
+        let data = try decoder.singleValueContainer().decode(Data.self)
+        let source = CGImageSourceCreateWithData(data as CFData, nil)
+        image = source.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+    }
 }
 
 struct Week: Decodable {
@@ -16,6 +29,8 @@ struct Timeline: Decodable {
     let first, windowWeeks: Int
     let title: String
     let weeks: [Week]
+    let artwork: [Cover]?
+    var hasArtwork: Bool { artwork?.isEmpty == false }
     var count: Int { weeks.count - first }
 }
 
@@ -295,6 +310,26 @@ struct Chart {
         }
     }
 
+    private func drawCover(_ song: Song, _ y: CGFloat) {
+        let bounds = CGRect(x: 1061, y: y - 32, width: 64, height: 64)
+        let tile = CGPath(roundedRect: bounds, cornerWidth: 8, cornerHeight: 8, transform: nil)
+        ctx.saveGState()
+        ctx.addPath(tile)
+        ctx.clip()
+        if let index = song.cover, let image = data.artwork?[index].image {
+            let scale = bounds.width / CGFloat(min(image.width, image.height))
+            let w = CGFloat(image.width) * scale, h = CGFloat(image.height) * scale
+            ctx.translateBy(x: bounds.midX, y: y)
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.draw(image, in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
+        } else {
+            ctx.setFillColor(rgb(0x252535))
+            ctx.fill(bounds)
+            text("♪", bounds.midX, y, 34, .medium, tint(song), align: 0.5)
+        }
+        ctx.restoreGState()
+    }
+
     private func drawMarker(_ marker: Marker) {
         let song = marker.song, y = marker.y
         let color = tint(song)
@@ -310,8 +345,10 @@ struct Chart {
         ctx.setAlpha(marker.opacity * marker.rankOpacity)
         text(String(song.rank), axis, y - 1, 29, .heavy, dark, align: 0.5, kern: -0.7)
         ctx.setAlpha(marker.opacity)
-        text(song.title, 1061, y - 14, 30, .bold, ink, kern: -0.4, width: 495)
-        text(song.artist, 1061, y + 17, 22, .medium, rgb(0xB0B0C4), width: 498)
+        if data.hasArtwork { drawCover(song, y) }
+        let credit: CGFloat = data.hasArtwork ? 1141 : 1061
+        text(song.title, credit, y - 14, 30, .bold, ink, kern: -0.4, width: 1556 - credit)
+        text(song.artist, credit, y + 17, 22, .medium, rgb(0xB0B0C4), width: 1559 - credit)
         movement(song.move, y)
         text(String(format: "%.1f", song.minutes), 1856, y, 30, .semibold, ink,
              align: 1, digits: true)

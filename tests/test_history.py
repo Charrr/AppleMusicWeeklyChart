@@ -1,7 +1,7 @@
 import io
 import json
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -112,7 +112,8 @@ class HistoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "28-day interval"):
             build_timeline(self.directory, window_weeks=4)
 
-    def test_four_week_player_fills_only_missing_dates_and_keeps_weekly_output(self):
+    @patch("ChartVideo.load_artwork", return_value={"a": "shared", "b": "shared"})
+    def test_four_week_player_fills_only_missing_dates_and_keeps_weekly_output(self, lookup):
         archive = self.directory / "4️⃣四周榜"
         output = self.directory / "Visualization"
         recovered = output / "Recovered" / "4WeekCharts"
@@ -135,13 +136,40 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("4-Week Top 10</h1>", page)
         self.assertIn("Period ending", page)
         data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
-        weeks = json.loads(data)["weeks"]
+        timeline = json.loads(data)
+        weeks = timeline["weeks"]
+        self.assertEqual(timeline["artwork"], ["shared"])
+        self.assertEqual([s.get("cover") for w in weeks for s in w["songs"]], [0] * 6 + [None, 0])
+        lookup.assert_called_once()
+        self.assertEqual([t["id"] for t in lookup.call_args.args[0]], ["a", "b", "c"])
         self.assertEqual([w["songs"][0]["id"] for w in weeks], ["a", "b", "a", "c"])
         self.assertEqual([w["songs"][0]["move"] for w in weeks], ["NEW", "1", "1", "NEW"])
         self.assertEqual(weeks[0]["songs"][0]["color"], artist_color("A"))
         self.assertEqual(len(list(archive.glob("SongChart_*.csv"))), 3)
 
-    def test_interactive_export_preserves_dates_and_untrusted_titles(self):
+    def test_artwork_uses_replacement_ids_and_skips_trail_only_tracks(self):
+        self.chart(0, "a")
+        self.chart(1, "b")
+        self.chart(2, "cb")
+        duplicates = self.directory / "ids.csv"
+        write_csv(duplicates, [("x", "b")], ["Old ID", "New ID"])
+        timeline = build_timeline(self.directory, date(2026, 3, 13), duplicates=duplicates)
+        with patch("ChartVideo.load_artwork", return_value={"x": "first", "c": "second"}) as lookup:
+            with redirect_stdout(io.StringIO()):
+                ChartVideo.add_artwork(timeline, duplicates)
+        tracks = lookup.call_args.args[0]
+        self.assertEqual([(t["id"], t["replacements"]) for t in tracks], [("x", ["b"]), ("c", [])])
+        self.assertEqual(timeline["artwork"], ["first", "second"])
+        self.assertEqual([s["cover"] for s in timeline["weeks"][-1]["songs"]], [1, 0])
+
+    def test_unavailable_music_library_allows_export_without_images(self):
+        with patch("ChartVideo.sys.platform", "darwin"), patch("ChartVideo.subprocess.run", side_effect=OSError):
+            with redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(ChartVideo.load_artwork([{"id": "a"}]), {})
+        self.assertIn("without album covers", errors.getvalue())
+
+    @patch("ChartVideo.load_artwork")
+    def test_interactive_export_preserves_dates_and_untrusted_titles(self, lookup):
         songs = self.directory / "1️⃣周榜" / "SongCharts"
         songs.mkdir(parents=True)
         title = '歌 </script><script>alert("hi")</script>'
@@ -150,7 +178,8 @@ class HistoryTests(unittest.TestCase):
             write_csv(chart, [("abc", 5, 15, f"Artist - {title}")], SONG_HEADER)
             chart.rename(songs / chart.name)
         with patch.object(ChartVideo, "WORKING", self.directory), redirect_stdout(io.StringIO()):
-            ChartVideo.main(["--interactive", "--start", "2026.03.13", "--end", "2026.03.13"])
+            ChartVideo.main(["--interactive", "--no-artwork", "--start", "2026.03.13", "--end", "2026.03.13"])
+        lookup.assert_not_called()
         folder = self.directory / "Visualization"
         page = (folder / "Top10_2026.03.13_2026.03.13.html").read_text(encoding="utf-8")
         self.assertNotIn(title, page)

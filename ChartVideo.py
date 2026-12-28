@@ -6,14 +6,54 @@ import json
 from pathlib import Path
 import platform
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
+from weekly_chart.exports import read_removed_duplicates
 from weekly_chart.history import build_timeline, chart_date
 from weekly_chart.rolling import FOLDERS
 
 
 ROOT = Path(__file__).resolve().parent
 WORKING = ROOT / "WorkingFolder"
+
+
+def load_artwork(tracks):
+    """Request only the charted tracks from the read-only local Music library."""
+    if sys.platform != "darwin" or not tracks:
+        return {}
+    try:
+        result = subprocess.run(
+            ["swift", ROOT / "visualization" / "Artwork.swift"],
+            input=json.dumps(tracks).encode(), stdout=subprocess.PIPE, check=True,
+        )
+        return json.loads(result.stdout)
+    except (OSError, subprocess.CalledProcessError, ValueError) as exc:
+        print(f"Warning: exporting without album covers ({exc}).", file=sys.stderr)
+        return {}
+
+
+def add_artwork(timeline, duplicates):
+    """Embed each distinct thumbnail once, even when an album spans many weeks."""
+    visible = timeline["weeks"][timeline["first"]:]
+    tracks = {}
+    for week in visible:
+        for song in week["songs"]:
+            pid = song["id"]
+            tracks[pid] = dict(id=pid, title=song["title"], artist=song["artist"], replacements=[])
+    for replacement, original in read_removed_duplicates(duplicates).items():
+        if original in tracks:
+            tracks[original]["replacements"].append(replacement)
+
+    images = load_artwork(list(tracks.values()))
+    indexes = {}
+    for week in visible:
+        for song in week["songs"]:
+            image = images.get(song["id"])
+            if image:
+                song["cover"] = indexes.setdefault(image, len(indexes))
+    timeline["artwork"] = list(indexes)
+    print(f"Found album covers for {len(images)} of {len(tracks)} tracks.", flush=True)
 
 
 def write_player(timeline, output):
@@ -48,6 +88,7 @@ def render(timeline, output):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--interactive", action="store_true", help="write a standalone HTML player")
+    parser.add_argument("--no-artwork", action="store_true", help="skip the local Music artwork lookup")
     parser.add_argument("--weeks", type=int, choices=sorted(FOLDERS), default=1,
                         help="weeks of listening per chart (default: 1)")
     parser.add_argument("--start", type=chart_date, metavar="YYYY.MM.DD", help="first week ending on or after this date")
@@ -58,9 +99,9 @@ def main(argv=None):
         if args.weeks == 1:
             directory /= "SongCharts"
         destination = WORKING / "Visualization"
+        duplicates = WORKING / "AllExports" / "removed-duplicates.csv"
         timeline = build_timeline(
-            directory, args.start, args.end,
-            WORKING / "AllExports" / "removed-duplicates.csv",
+            directory, args.start, args.end, duplicates,
             window_weeks=args.weeks,
             recovered=destination / "Recovered" / f"{args.weeks}WeekCharts",
         )
@@ -71,6 +112,8 @@ def main(argv=None):
         prefix = "Top10" if args.weeks == 1 else f"Top10_{args.weeks}Week"
         output = destination / f"{prefix}_{start}_{end}.{suffix}"
         print(f"Rendering {start} through {end}…", flush=True)
+        if not args.no_artwork:
+            add_artwork(timeline, duplicates)
         if args.interactive:
             write_player(timeline, output)
         else:
