@@ -57,10 +57,11 @@ def credited_artists(artist):
     return list(dict.fromkeys(canonical))
 
 
-def build_charts(play_counts, lookup, *, progress=None):
+def build_charts(play_counts, lookup, *, progress=None, extra_credits=()):
     """Fetch metadata once per played track and return rows for both charts."""
     songs = []
     artist_minutes = defaultdict(float)
+
     played = [(pid, plays) for pid, plays in play_counts if plays > 0]
     if progress:
         unit = "track" if len(played) == 1 else "tracks"
@@ -81,6 +82,10 @@ def build_charts(play_counts, lookup, *, progress=None):
             songs.append((pid, plays, minutes, f"{track.artist} - {track.title}"))
         for artist in credited_artists(track.artist):
             artist_minutes[artist] += minutes
+
+    for artist, minutes in extra_credits:
+        for name in credited_artists(artist):
+            artist_minutes[name] += minutes
 
     songs.sort(key=lambda row: row[2], reverse=True)
     ranked = sorted(artist_minutes.items(), key=lambda item: item[1], reverse=True)

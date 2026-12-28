@@ -1,5 +1,6 @@
 """AppleScript boundary for the command-line tools."""
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -36,6 +37,19 @@ def get_track_info(pid):
     if not separator or seconds is None:
         raise ValueError(f"Unexpected track information for {pid}: {output!r}")
     return TrackInfo(artist, title, int(seconds.group(1)))
+
+
+def get_track_metadata(pids):
+    """Fetch multiple tracks at once. Deleted library tracks won't be in the result."""
+    if not pids:
+        return {}
+    rows = json.loads(run_script("applescript/TrackMetadata.js", *sorted(pids)))
+    tracks = {}
+    for pid, (artist, title, seconds) in rows.items():
+        if not isinstance(seconds, (float, int)) or seconds < 0:
+            raise ValueError(f"Invalid track duration for {pid}: {seconds!r}")
+        tracks[pid] = TrackInfo(artist or "", title or "", int(seconds))
+    return tracks
 
 
 def create_playlist_from_pids(pids, playlist_name):

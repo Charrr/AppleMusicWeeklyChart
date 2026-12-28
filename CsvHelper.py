@@ -36,15 +36,19 @@ def previous_date(new_date, delta_days, delta_months):
 
 
 def compare_play_count_records_by_dates(
-    new_date, old_date, output_path_song=None, *, playlist_name=None
+    new_date, old_date, output_path_song=None, *, playlist_name=None, track_cache=None
 ):
     exports = WORKING_FOLDER_DIR / "AllExports"
     report(f"Comparing play counts from {old_date} to {new_date}...")
+    progress = report if track_cache is None else None
     deltas = get_delta_played_counts(
-        exports / f"AllExport_{new_date}", exports / f"AllExport_{old_date}", progress=report
+        exports / f"AllExport_{new_date}", exports / f"AllExport_{old_date}", progress=progress
     )
+    lookup, extra_credits = get_track_info, ()
+    if track_cache is not None:
+        deltas, lookup, extra_credits = track_cache.resolve(deltas)
     by_plays = sorted(deltas.items(), key=lambda item: item[1], reverse=True)
-    songs, artists = build_charts(by_plays, get_track_info, progress=report)
+    songs, artists = build_charts(by_plays, lookup, progress=progress, extra_credits=extra_credits)
 
     song_path = WORKING_FOLDER_DIR / f"SongChart_{new_date}_{old_date}.csv"
     if output_path_song:
@@ -52,8 +56,11 @@ def compare_play_count_records_by_dates(
     artist_path = song_path.with_name("ArtistChart_" + song_path.name.removeprefix("SongChart_"))
     write_csv(song_path, songs, SONG_HEADER)
     write_csv(artist_path, artists)
-    report(f"Wrote {len(songs)} {'song' if len(songs) == 1 else 'songs'} to {song_path}")
-    report(f"Wrote {len(artists)} {'artist' if len(artists) == 1 else 'artists'} to {artist_path}")
+    if progress:
+        report(f"Wrote {len(songs)} {'song' if len(songs) == 1 else 'songs'} to {song_path}")
+        report(f"Wrote {len(artists)} {'artist' if len(artists) == 1 else 'artists'} to {artist_path}")
+    else:
+        report(f"  {len(songs)} songs, {len(artists)} artists")
 
     if playlist_name:
         if songs:

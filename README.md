@@ -20,6 +20,24 @@ python3 CsvHelper.py 2026.07.10 --period year --no-playlist
 
 Monthly and yearly charts look back one calendar month or year, using the last day of the month when needed. Rerunning a comparison replaces the same two chart files. Without `--no-playlist`, each run creates a new playlist.
 
+## Export rolling charts
+
+Pass the number of weeks per chart, the first snapshot date, and the end date in that order.
+
+```sh
+python3 RollingCharts.py 4 2025.09.19 2025.12.26
+```
+
+Run `python3 RollingCharts.py` for interactive prompts. The named options `--weeks 4 --start 2025.09.19 --end 2025.12.26` also work.
+
+This runs the `CsvHelper` comparison 11 times and writes 22 CSVs to `WorkingFolder/4️⃣四周榜/` without creating playlists. The first pair compares September 19 with October 17. Both dates move forward seven days at a time through the last full window, November 28 to December 26. The end date is inclusive.
+
+One-week and two-week exports use `1️⃣周榜/` and `2️⃣双周榜/`. Other lengths such as six weeks use `6WeekCharts/`. Use `--output PATH` to put both files in another folder. Existing pairs are skipped unless you pass `--overwrite`.
+
+The batch reuses track details from Music across windows. For deleted IDs, it looks up the track in `WorkingFolder/ALL TIME/SongChart_Playlist_ALLTIME.csv`. For tracks below the song threshold, `WorkingFolder/AllExports/archived-artist-minutes.json` can supply artist totals from earlier charts. Each entry documents its source and only applies when all listed IDs are missing and their play counts match.
+
+If a track still has no metadata, the script prints its ID and skipped play count for each affected window, leaves those plays out of both charts, and continues. Missing or invalid snapshots still stop the batch before it replaces any charts.
+
 ## Reading the results
 
 - `SongChart_END_START.csv` contains the persistent track ID, play count, minutes, and artist/title. Songs need at least three plays. Minutes use whole track seconds multiplied by plays, divided by 60.
