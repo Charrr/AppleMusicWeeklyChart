@@ -9,7 +9,7 @@ const {webcrypto} = require("node:crypto");
 
 function player(fetch) {
   const context = vm.createContext({fetch, TextEncoder, crypto: webcrypto, setTimeout, clearTimeout});
-  for (const script of ["artist-rules", "color-store", "song-covers"]) {
+  for (const script of ["artist-rules", "color-store", "artist-colors", "song-covers"]) {
     vm.runInContext(readFileSync(join(__dirname, "../visualization", script + ".js"), "utf8"), context);
   }
   return context;
@@ -28,6 +28,33 @@ function localStorage() {
 
 const ignore = () => {};
 const prefix = "appleMusicWeeklyChart.artistColor.";
+
+test("the eyedropper copies visible rank colors and samples only embedded cover pixels", () => {
+  const p = player();
+  const box = left => ({left, top: 10, right: left + 40, bottom: 50, width: 40, height: 40});
+  const badge = {classList: {contains: name => name === "rank"}, getBoundingClientRect: () => box(0)};
+  const image = {classList: {contains: () => false}, getBoundingClientRect: () => box(50),
+    naturalWidth: 160, naturalHeight: 80, src: "https://example.com/portrait.jpg"};
+  const row = {style: {opacity: "1", getPropertyValue: () => "#431ABC"}, querySelectorAll: () => [badge, image]};
+  let crop;
+  const context = {
+    drawImage: (...args) => { crop = args },
+    getImageData: () => ({data: [0, 7, 255, 255]})
+  };
+  p.document = {
+    querySelectorAll: () => [row],
+    createElement: () => ({getContext: () => context})
+  };
+  assert.equal(p.sampleChartColor(20, 30), "#431ABC");
+  assert.equal(p.sampleChartColor(45, 30), undefined);
+  assert.equal(p.sampleChartColor(70, 30), undefined);
+  assert.equal(crop, undefined);
+  image.src = "data:image/jpeg;base64,/9j/AAAA";
+  assert.equal(p.sampleChartColor(70, 30), "#0007ff");
+  assert.deepEqual(crop, [image, -40, -20, 80, 40]);
+  row.style.opacity = "0";
+  assert.equal(p.sampleChartColor(20, 30), undefined);
+});
 
 test("restores legacy overrides, including absent artists, and round trips a color file", () => {
   const p = player();

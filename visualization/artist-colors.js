@@ -26,11 +26,37 @@ function toHex({h, s, v}) {
   }).join("").toUpperCase();
 }
 
+// Read embedded cover JPEGs directly. Remote artist photos require screen sampling.
+function sampleChartColor(x, y) {
+  for (const row of document.querySelectorAll(".song:not([hidden])")) {
+    if (Number(row.style.opacity || 1) < 0.5) continue;
+    for (const item of row.querySelectorAll(".rank, .cover img")) {
+      const box = item.getBoundingClientRect();
+      if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) continue;
+      if (item.classList.contains("rank")) return row.style.getPropertyValue("--color");
+      if (!item.src.startsWith("data:image/jpeg;") || !item.naturalWidth) continue;
+      const sample = document.createElement("canvas");
+      sample.width = sample.height = 1;
+      const ctx = sample.getContext("2d");
+      // Reproduce the centered crop from object-fit: cover at the tapped pixel.
+      const scale = Math.max(box.width / item.naturalWidth, box.height / item.naturalHeight);
+      const left = box.left + (box.width - item.naturalWidth * scale) / 2;
+      const top = box.top + (box.height - item.naturalHeight * scale) / 2;
+      ctx.drawImage(item, left - x, top - y, item.naturalWidth * scale, item.naturalHeight * scale);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return "#" + [r, g, b].map(c => c.toString(16).padStart(2, "0")).join("");
+    }
+  }
+}
+
 function createColorMenu(repaint) {
   const dialog = $("#colors");
   const select = $("#artist");
   const wheel = $("#wheel");
   const hex = $("#hex");
+  const nativeColor = $("#native-color");
+  const sampler = $("#sample-chart");
+  const screenPicker = $("#sample-screen");
   const brightness = $("#brightness");
   const artists = new Map();
   const endpoint = $('meta[name="color-sync"]')?.content;
@@ -86,6 +112,7 @@ function createColorMenu(repaint) {
     wheel.setAttribute("aria-valuenow", hue);
     wheel.setAttribute("aria-valuetext", hue + "° hue, " + Math.round(100 * hsv.s) + "% saturation");
     dialog.style.setProperty("--selected", "#" + selected.color);
+    nativeColor.value = "#" + selected.color;
     dialog.style.setProperty("--original", "#" + selected.original);
     dialog.style.setProperty("--bright", "#" + toHex({...hsv, v: 1}));
     brightness.value = hsv.v * 100;
@@ -110,6 +137,44 @@ function createColorMenu(repaint) {
     }
     updateControls();
   }
+
+  function setHex(value) {
+    const color = value.trim().replace(/^#/, "");
+    if (!validColor(color)) return false;
+    hsv = toHSV(color);
+    changeColor();
+    return true;
+  }
+  nativeColor.addEventListener("input", () => setHex(nativeColor.value));
+
+  // Keep the color dialog open so sampling doesn't resume playback. Hide
+  // both the dialog and its backdrop so the underlying pixels stay true.
+  $("#eyedropper").addEventListener("click", () => {
+    screenPicker.hidden = typeof window.EyeDropper !== "function";
+    $("#sample-tip").textContent = $(".song:not([hidden]) .cover img[src^='data:image/jpeg;']") ?
+      "Pick a color from a cover or rank." : "Pick a color from a rank.";
+    sampler.showModal();
+    dialog.classList.add("sampling");
+  });
+  sampler.addEventListener("click", event => {
+    if (event.target !== sampler) return;
+    const color = sampleChartColor(event.clientX, event.clientY);
+    if (color && setHex(color)) sampler.close();
+  });
+  screenPicker.addEventListener("click", async () => {
+    const request = new AbortController();
+    sampler.addEventListener("close", () => request.abort(), {once: true});
+    try {
+      const {sRGBHex} = await new window.EyeDropper().open({signal: request.signal});
+      if (sampler.open && !request.signal.aborted && setHex(sRGBHex)) sampler.close();
+    } catch (error) {
+      if (error.name === "AbortError" || !sampler.open) return;
+      screenPicker.hidden = true;
+      $("#sample-tip").textContent = "Screen picker unavailable. " + $("#sample-tip").textContent;
+    }
+  });
+  $("#sample-cancel").addEventListener("click", () => sampler.close());
+  sampler.addEventListener("close", () => dialog.classList.remove("sampling"));
 
   $("#export-colors").addEventListener("click", event => {
     event.currentTarget.href = "data:application/json;charset=utf-8," +
@@ -163,10 +228,7 @@ function createColorMenu(repaint) {
   });
   hex.addEventListener("focus", () => hex.select());
   hex.addEventListener("input", () => {
-    const value = hex.value.trim().replace(/^#/, "");
-    if (!validColor(value)) return hex.setAttribute("aria-invalid", "true");
-    hsv = toHSV(value);
-    changeColor();
+    if (!setHex(hex.value)) hex.setAttribute("aria-invalid", "true");
   });
   hex.addEventListener("blur", () => {
     hex.value = "#" + selected.color;

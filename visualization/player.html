@@ -524,10 +524,68 @@ dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-w
   background: var(--selected); width: 14px; height: 14px;
   border: 3px solid white; border-radius: 50%; box-shadow: 0 1px 6px #0006;
 }
-#hex { font: 15px ui-monospace, monospace; width: 7em; text-align: center }
+.color-line { gap: 6px; flex-wrap: wrap }
+.hex-field { padding-left: 5px }
+#native-color {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px #ffffff38;
+  cursor: pointer;
+}
+#native-color::-webkit-color-swatch-wrapper { padding: 0 }
+#native-color::-webkit-color-swatch { border-radius: 7px; border: 1px solid #ffffff38 }
+#native-color::-moz-color-swatch { border-radius: 7px; border: 1px solid #ffffff38 }
+#hex { font: 15px ui-monospace, monospace; width: 5.6em; text-align: center }
 #hex[aria-invalid="true"] { outline: 2px solid var(--accent) }
-#reset-color { display: flex; align-items: center; gap: 8px }
-#reset-color::before { width: 14px; height: 14px; background: var(--original) }
+#eyedropper { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #ffffff24 }
+#eyedropper svg { width: 20px }
+#colors.sampling, #colors.sampling::backdrop { opacity: 0 }
+#sample-chart {
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: crosshair;
+}
+#sample-chart::backdrop { background: transparent }
+#sample-chart[open] { display: flex; align-items: flex-end }
+body:has(#sample-chart[open]) footer { visibility: hidden }
+#sample-chart .menu-row {
+  margin: 0 auto 3svh;
+  width: fit-content;
+  justify-content: center;
+  flex-wrap: wrap;
+  text-align: center;
+  cursor: default;
+  gap: 6px;
+  padding: 4px 6px 4px 16px;
+  border-radius: 14px;
+  background: #222233;
+  box-shadow: 0 6px 24px #0007;
+  font-size: 14px;
+}
+#sample-screen { background: #ffffff14; white-space: nowrap }
+#sample-cancel { color: #ff8296 }
+#reset-color { padding-inline: 6px; white-space: nowrap }
+#reset-color::before {
+  display: inline-block;
+  vertical-align: -2px;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  background: var(--original);
+}
 .color-files { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 10px }
 #export-colors { font-size: 14px; color: var(--ink); text-underline-offset: 3px }
 #import-colors { margin-right: -10px }
@@ -541,6 +599,7 @@ dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-w
   .chart, .chart.with-artwork { grid-template-columns: minmax(0, 1fr) max(55%, 330px) }
 }
 @media (max-width: 600px) {
+  #sample-chart .menu-row { margin-bottom: 0; padding: 8px }
   .privacy { display: none }
   #photo-option { font-size: 0.875rem }
   .heading #photo-option { margin-left: 0.7em; gap: 5px }
@@ -567,10 +626,15 @@ dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-w
   .transport { gap: 4px }
   .transport button, #play { width: 44px }
   #week { height: 44px }
-  #colors { margin: auto; padding: 16px }
+  #colors { margin: auto; max-width: none; padding: 16px }
   #artist, #hex { font-size: 16px }
   label { font-size: 13px }
   .move { font-size: 10px; letter-spacing: 0 }
+}
+@media (max-width: 360px) {
+  #reset-color::before, #reset-color span { display: none }
+  #reset-color { padding-inline: 2px }
+  #hex { width: 5em }
 }
 @media (max-width: 350px) {
   .wordmark svg { display: none }
@@ -760,11 +824,17 @@ dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-w
     <output id="level" for="brightness"></output>
   </div>
   <input id="brightness" type="range" min="0" max="100" step="0.1">
-  <div class="menu-row">
+  <div class="menu-row color-line">
     <div class="hex-field">
+      <input id="native-color" type="color" aria-label="Color picker" title="Open the system color picker">
       <input id="hex" aria-label="Hex color" spellcheck="false" autocomplete="off" maxlength="7" placeholder="#FF526F">
     </div>
-    <button id="reset-color">Reset color</button>
+    <button id="eyedropper" aria-label="Eyedropper" title="Pick a color from the chart">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m14 6 3.2-3.2a2.83 2.83 0 0 1 4 4L18 10m-6-5 7 7M11 7l-8 8v3l-1 4 4-1h3l8-8"/>
+      </svg>
+    </button>
+    <button id="reset-color" aria-label="Reset color">Reset<span> color</span></button>
   </div>
   <div class="menu-row color-files">
     <a id="export-colors" download="artist-colors.json" href="#">Download colors</a>
@@ -773,6 +843,13 @@ dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-w
   </div>
   <p id="color-status" role="status"></p>
   <p id="color-result" role="status"></p>
+</dialog>
+<dialog id="sample-chart" aria-labelledby="sample-tip">
+  <div class="menu-row">
+    <span id="sample-tip" role="status"></span>
+    <button id="sample-screen" hidden>Pick from screen</button>
+    <button id="sample-cancel">Cancel</button>
+  </div>
 </dialog>
 <script id="data" type="application/json">__TIMELINE__</script>
 <script>__COLOR_STORE__</script>

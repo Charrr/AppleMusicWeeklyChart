@@ -78,7 +78,9 @@ The player and video use the same color for all songs by the first credited arti
 
 Open **…** (More options) beside the timeline for **Import CSVs**, **Artist colors** and **Artist rules**. Song charts also offer **Import covers**. Use the up and down arrow keys to navigate, Enter to select, or Escape to close the menu.
 
-Choose **Artist colors** or click a rank badge to edit that artist directly. The menu lists this week's lead artists first, followed by the other artists in the chart. Drag around the wheel to change hue, move toward the center for less saturation, and adjust brightness below. You can also enter a six-digit hex color. **Reset color** restores the selected artist's original color. **Done** closes the menu and resumes playback if it was running.
+Choose **Artist colors** or click a rank badge to edit that artist directly. The menu lists this week's lead artists first, followed by the other artists in the chart. Drag around the wheel to change hue, move toward the center for less saturation, and adjust brightness below. You can also enter a six-digit hex color or click the swatch beside it to open the system color picker.
+
+To match an album cover, click the **Eyedropper** next to the hex field, then tap a color on the cover. You can also tap a rank badge to copy its color. On supported browsers, choose **Pick from screen** to sample an artist photo or another part of your screen. Press Escape to cancel. **Reset color** restores the selected artist's original color. **Done** closes the menu and resumes playback if it was running.
 
 ### Save and restore artist colors
 
