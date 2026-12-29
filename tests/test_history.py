@@ -183,6 +183,12 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(player["songCovers"], catalog)
         self.assertNotIn("A, B & C", page)
         self.assertNotIn("__COLOR_STORE__", page)
+        self.assertNotIn("__PLAYBACK__", page)
+        self.assertIn("function createPlaybackClock(", page)
+        for control in ("speed-slider", "multiplier"):
+            self.assertRegex(page, rf'id="{control}"[^>]+min="0\.1" max="10" step="0\.1"')
+        self.assertLess(page.index('id="next"'), page.index('id="speed"'))
+        self.assertLess(page.index('id="speed"'), page.index('id="week"'))
         self.assertNotIn("__SONG_COVERS__", page)
         self.assertIn("Download colors", page)
         self.assertIn("Import covers", page)

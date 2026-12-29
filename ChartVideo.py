@@ -89,6 +89,7 @@ def write_player(timeline, output, duplicates=None, *, catalog=None):
     """Render a standalone player. An empty timeline makes a reusable import site."""
     sources = ROOT / "visualization"
     template = (sources / "player.html").read_text(encoding="utf-8")
+    template = template.replace("__PLAYBACK__", (sources / "playback.js").read_text(encoding="utf-8"))
     template = template.replace("__ARTIST_COLORS__", (sources / "artist-colors.js").read_text(encoding="utf-8"))
     template = template.replace("__ARTIST_RULES__", (sources / "artist-rules.js").read_text(encoding="utf-8"))
     template = template.replace("__CSV_IMPORT__", (sources / "csv-import.js").read_text(encoding="utf-8"))

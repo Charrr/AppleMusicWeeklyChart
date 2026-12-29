@@ -269,7 +269,7 @@ ol {
 .down { color: #ff7188 }
 .minutes { font-weight: 620 }
 footer { margin-top: clamp(15px, 3.5svh, 44px); gap: clamp(16px, 2.2vw, 48px) }
-.transport { gap: 3px }
+.transport { gap: 3px; position: relative }
 button {
   font: inherit;
   background: none;
@@ -278,7 +278,7 @@ button {
   cursor: pointer;
   border: none;
 }
-.transport button {
+.transport > button {
   width: clamp(36px, 3.1vw, 58px);
   aspect-ratio: 1;
   border-radius: 50%;
@@ -286,7 +286,7 @@ button {
   place-items: center;
 }
 .transport svg { width: 50%; fill: currentColor }
-.transport button:hover, .tools button:hover, dialog button:hover { background-color: #ffffff12 }
+.transport > button:hover, .tools button:hover, dialog button:hover { background-color: #ffffff12 }
 button.rank:hover { outline: 2px solid var(--color); outline-offset: 2px }
 button:disabled { opacity: 0.32; cursor: default; background: none }
 #play { background: var(--accent); color: white; width: clamp(42px, 3.5vw, 64px) }
@@ -439,6 +439,62 @@ dialog::backdrop { background: #05050d38 }
 dialog h2 { font-size: 21px; letter-spacing: -0.035em; margin: 0 }
 dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-weight: 600 }
 #done, #rules-done { color: #ff8296; margin-right: -10px }
+#speed {
+  width: 50px;
+  height: 32px;
+  aspect-ratio: auto;
+  margin-left: 6px;
+  background: #ffffff0a;
+  border: 1px solid #ffffff24;
+  border-radius: 20px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+#speed:hover, #speed[aria-expanded="true"] { background: #ffffff18 }
+#speed[aria-expanded="true"] { color: #ff98a9; border-color: #ff526fa6 }
+#speed-dialog {
+  position: absolute;
+  inset: auto auto calc(100% + 12px) 0;
+  width: min(316px, 100vw - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 100px);
+  z-index: 4;
+  margin: 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: #222233;
+}
+#speed-title { font-size: 17px }
+.speed-field {
+  display: flex;
+  align-items: center;
+  padding-left: 10px;
+  background: #10101b;
+  border: 1px solid #ffffff24;
+  border-radius: 10px;
+  color: #c9c9de;
+}
+.speed-field:focus-within { outline: 2px solid white; outline-offset: 2px }
+#multiplier:focus { outline: none }
+#multiplier {
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  color: var(--ink);
+  height: 36px;
+  width: 56px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+#speed-slider { width: 100%; margin: 4px 0 0; height: 38px; accent-color: var(--accent); cursor: pointer }
+.speed-scale { font-size: 13px; font-variant-numeric: tabular-nums; color: #c9c9de }
+#date-duration { color: var(--ink) }
+.speed-presets { display: flex; gap: 6px; margin-top: 16px }
+.speed-presets button { flex: 1; background: #ffffff10; padding: 11px 0; font-variant-numeric: tabular-nums }
+.speed-presets button:hover { background: #ffffff20 }
+.speed-presets button[aria-pressed="true"] { color: #ff98a9; background: #ff526f24; box-shadow: inset 0 0 0 1px #ff526fa6 }
 #rules-dialog { width: min(390px, 100vw - 24px); margin: auto }
 #rules-dialog p { line-height: 1.5; color: #c1c0d0; font-size: 1rem }
 #rules-dialog #rules-summary, #rules-dialog #rules-limit, #rules-dialog #rules-status { font-size: 0.875rem }
@@ -672,12 +728,17 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
   footer { flex-wrap: wrap; justify-content: space-between; gap: 4px; padding-bottom: 15px }
   .timeline { flex: 0 0 100%; --knob: 21px; order: 1 }
   .transport { gap: 4px }
-  .transport button, #play { width: 44px }
+  .transport > button, #play { width: 44px }
   #week { height: 44px }
   #colors { margin: auto; max-width: none; padding: 16px }
+  #speed { margin-left: 2px; height: 38px }
   #artist, #hex { font-size: 16px }
   label { font-size: 13px }
   .move { font-size: 10px; letter-spacing: 0 }
+}
+@media (max-width: 420px) {
+  #unit { display: none }
+  #speed { width: 46px; margin-left: 0; font-size: 14px }
 }
 @media (max-width: 360px) {
   #reset-color::before, #reset-color span { display: none }
@@ -686,10 +747,10 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
 }
 @media (max-width: 350px) {
   .wordmark svg { display: none }
-  #unit { display: none }
   .heading #photo-option { font-size: 0.8rem; margin-left: 0.4em }
   .transport { gap: 0 }
-  label[for="week"] { font-size: 12px; letter-spacing: 0.05em }
+  #back, #next { width: 34px; height: 44px }
+  label[for="week"] { font-size: 12px; letter-spacing: normal }
 }
 </style>
 </head>
@@ -795,6 +856,26 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
       <button id="next" aria-label="Next week" title="Next week (→)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3zM4 5v14l12-7z"/></svg>
       </button>
+      <button id="speed" aria-haspopup="dialog" aria-controls="speed-dialog" aria-expanded="false">×1</button>
+      <dialog id="speed-dialog" aria-labelledby="speed-title">
+        <div class="menu-row">
+          <h2 id="speed-title">Playback speed</h2>
+          <div class="speed-field">
+            <span aria-hidden="true">×</span>
+            <input id="multiplier" aria-label="Speed multiplier" type="number" inputmode="decimal" min="0.1" max="10" step="0.1" required>
+          </div>
+        </div>
+        <input id="speed-slider" type="range" min="0.1" max="10" step="0.1" value="1" aria-labelledby="speed-title" autofocus>
+        <div class="menu-row speed-scale">
+          <span>×0.1</span><output id="date-duration" for="speed-slider multiplier"></output><span>×10</span>
+        </div>
+        <div class="speed-presets" role="group" aria-label="Playback presets">
+          <button value="0.5">×0.5</button>
+          <button value="1">×1</button>
+          <button value="2">×2</button>
+          <button value="5">×5</button>
+        </div>
+      </dialog>
     </div>
     <label for="week"><span id="unit">Week</span> <span id="number"></span> / <span id="count"></span></label>
     <div class="timeline">
@@ -913,6 +994,7 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
   </div>
 </dialog>
 <script id="data" type="application/json">__TIMELINE__</script>
+<script>__PLAYBACK__</script>
 <script>__COLOR_STORE__</script>
 <script>__ARTIST_COLORS__</script>
 <script>__ARTIST_RULES__</script>
@@ -1380,6 +1462,8 @@ function stepWeek(direction) {
   seek(direction > 0 ? Math.floor(value) + 1 : Math.ceil(value) - 1);
 }
 
+const playback = setupPlaybackSpeed();
+
 function toggle() {
   if (playing) return pause();
   if (count === 1) return;
@@ -1388,12 +1472,9 @@ function toggle() {
   highlighted = null;
   playing = true;
   updateControls();
-  const start = position;
-  const startTime = performance.now();
-  // Keep the movie's total duration, with no dwell or easing on the time axis.
-  const weeksPerMs = (count - 1) / (count * 3000);
+  playback.start(position, performance.now());
   function animate(now) {
-    renderAt(start + Math.max(0, now - startTime) * weeksPerMs);
+    renderAt(playback.positionAt(now));
     if (position === last) return pause();
     frame = requestAnimationFrame(animate);
   }

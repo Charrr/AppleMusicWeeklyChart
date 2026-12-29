@@ -9,7 +9,7 @@ const {webcrypto} = require("node:crypto");
 
 function player(fetch) {
   const context = vm.createContext({fetch, TextEncoder, crypto: webcrypto, setTimeout, clearTimeout});
-  for (const script of ["artist-rules", "color-store", "artist-colors", "song-covers"]) {
+  for (const script of ["artist-rules", "color-store", "artist-colors", "song-covers", "playback"]) {
     vm.runInContext(readFileSync(join(__dirname, "../visualization", script + ".js"), "utf8"), context);
   }
   return context;
@@ -28,6 +28,48 @@ function localStorage() {
 
 const ignore = () => {};
 const prefix = "appleMusicWeeklyChart.artistColor.";
+
+test("speed is the number of dates per second, including at the limits", () => {
+  const p = player();
+  for (const [speed, ms] of [[0.1, 10000], [0.5, 2000], [1, 1000], [2, 500], [5, 200], [10, 100]]) {
+    const clock = p.createPlaybackClock(speed);
+    clock.start(6.75, 1000);
+    assert.equal(clock.positionAt(995), 6.75);
+    assert.equal(clock.positionAt(1000 + ms / 4), 7);
+    assert.equal(clock.positionAt(1000 + ms), 7.75);
+  }
+});
+
+test("live multiplier changes preserve elapsed progress and replay uses the latest speed", () => {
+  const clock = player().createPlaybackClock(1);
+  clock.start(0, 100);
+  clock.setSpeed(5, 1600);
+  assert.equal(clock.positionAt(1600), 1.5);
+  assert.equal(clock.positionAt(1700), 2);
+  clock.setSpeed(0.1, 1800);
+  assert.equal(clock.positionAt(1800), 2.5);
+  assert.equal(clock.positionAt(6800), 3);
+  clock.start(0, 20500);
+  assert.equal(clock.positionAt(30500), 1);
+});
+
+test("playback starts at ×1 and rounds saved multipliers and old intervals to tenths", () => {
+  const p = player();
+  assert.equal(p.loadPlaybackSpeed(), 1);
+  p.localStorage = localStorage();
+  assert.equal(p.loadPlaybackSpeed(), 1);
+  p.localStorage.setItem("appleMusicWeeklyChart.secondsBetweenDates", "1.5");
+  assert.equal(p.loadPlaybackSpeed(), 0.7);
+  p.localStorage.setItem("appleMusicWeeklyChart.playbackSpeed", "1.25");
+  assert.equal(p.loadPlaybackSpeed(), 1.3);
+  p.localStorage.setItem("appleMusicWeeklyChart.playbackSpeed", "9.99");
+  assert.equal(p.loadPlaybackSpeed(), 10);
+  p.localStorage.setItem("appleMusicWeeklyChart.playbackSpeed", "5");
+  assert.equal(p.loadPlaybackSpeed(), 5);
+  p.localStorage.setItem("appleMusicWeeklyChart.playbackSpeed", "0");
+  p.localStorage.setItem("appleMusicWeeklyChart.secondsBetweenDates", "bad");
+  assert.equal(p.loadPlaybackSpeed(), 1);
+});
 
 test("the eyedropper copies visible rank colors and samples only embedded cover pixels", () => {
   const p = player();

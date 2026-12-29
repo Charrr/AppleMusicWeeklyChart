@@ -76,6 +76,10 @@ Drag the slider to move smoothly in either direction. Release it anywhere betwee
 
 The player and video use the same color for all songs by the first credited artist, including collaborations. Colors stay consistent across date ranges. Each track keeps its own line, and the label shows the full artist credit.
 
+Click **×1** beside the playback controls to adjust the speed. Drag the slider from **×0.1** to **×10** in increments of 0.1, type a multiplier, or choose a preset. At **×1**, each transition takes one second. At **×0.1** it takes ten seconds, and at **×5** it takes 0.2 seconds. The button shows the current speed. Click it again or press Escape to close the panel.
+
+Changes take effect during playback and are saved in this browser when local storage is available. Older preferences are converted to the nearest tenth of normal speed. The setting applies to both song and artist charts. Exported movies keep their original timing.
+
 Open **…** (More options) beside the timeline for **Import CSVs**, **Artist colors** and **Artist rules**. Song charts also offer **Import covers**. Use the up and down arrow keys to navigate, Enter to select, or Escape to close the menu.
 
 Choose **Artist colors** or click a rank badge to edit that artist directly. The menu lists this week's lead artists first, followed by the other artists in the chart. Drag around the wheel to change hue, move toward the center for less saturation, and adjust brightness below. You can also enter a six-digit hex color or click the swatch beside it to open the system color picker.
