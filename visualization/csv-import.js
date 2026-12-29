@@ -40,17 +40,6 @@ function defaultArtistColor(key) {
   return toHex({h: hash % 10000 * 0.036, s: 2 * (1 - lightness / v), v});
 }
 
-function importLead(credit, rules) {
-  const normalized = credit.normalize("NFC").trim().replace(/\s+/g, " ");
-  const lower = normalized.toLowerCase();
-  const group = rules.groups.find(name => lower.startsWith(name.toLowerCase()) &&
-    /^(?:$|,| (?:&|feat\.?|ft\.?|featuring) )/.test(lower.slice(name.length)));
-  const name = group || normalized.split(/,| (?:&|feat\.?|ft\.?|featuring) /i, 1)[0];
-  const alias = Object.keys(rules.aliases).find(a => a.toLowerCase() === name.toLowerCase());
-  const display = alias ? rules.aliases[alias] : name;
-  return {key: display.toLowerCase(), name: display};
-}
-
 function chartFile(file) {
   const match = /^(SongChart|ArtistChart|Chart)_(\d{4}\.\d{2}\.\d{2})_(\d{4}\.\d{2}\.\d{2})(?:_corrected)?\.csv$/i.exec(file.name);
   if (!match) throw new Error(file.name + " — expected SongChart_END_START.csv with YYYY.MM.DD dates.");
@@ -98,7 +87,7 @@ function readChart(text, type, rules) {
   const artists = type === "artistchart";
   // Older artist exports put the name first. Current exports put minutes first.
   const nameFirst = artists && rows.some(row => !Number.isFinite(Number(row[0])));
-  const top = [];
+  const entries = [];
   for (const [index, fields] of rows.entries()) {
     const row = index + (type === "songchart" ? 2 : 1);
     const invalid = () => new Error("Invalid " + (artists ? "artist" : "song") + " in row " + row + ".");
@@ -111,21 +100,11 @@ function readChart(text, type, rules) {
     if (!id || (!artists && (separator < 1 || !/^\d+$/.test(fields[1].trim())))) throw invalid();
     if (ids.has(id)) throw new Error("Duplicate " + (artists ? "artist" : "track ID") + " in row " + row + ".");
     ids.add(id);
-    if (index >= 10) continue;
     const artist = artists ? credit : credit.slice(0, separator);
     const title = artists ? credit : credit.slice(separator + 3);
-    top.push({id, artist, title, minutes: Number(value)});
+    entries.push({id, artist, title, minutes: Number(value)});
   }
-  // Keep the CSV ordering, including ties and coexisting track versions.
-  if (!artists) {
-    const originals = new Map(Object.entries(rules.originals));
-    for (const song of top) {
-      const old = originals.get(song.id);
-      if (old && !ids.has(old)) song.id = old;
-    }
-    if (new Set(top.map(s => s.id)).size !== top.length) throw new Error("Ambiguous track replacement.");
-  }
-  return top;
+  return entries;
 }
 
 function setTrends(weeks) {
@@ -151,40 +130,47 @@ function chartLibrary({csvRules, weeks}) {
   for (const week of weeks) {
     for (const song of week.songs) if (song.cover != null) covers.set(song.id, song.cover);
   }
-  return {csvRules, covers};
+  return withArtistRules({csvRules, covers}, defaultArtistRules(csvRules));
 }
 
-function prepareImport(data, library) {
+// Leave source rows intact so changing rules can promote entries below #10.
+function prepareImport(source, library) {
+  const {csvRules: rules, covers} = library;
   const leadArtists = Object.create(null);
-  for (const week of data.weeks) {
-    for (const [index, song] of week.songs.entries()) {
-      const lead = leadArtists[song.artist] ??= importLead(song.artist, library.csvRules);
+  let needsRefill = false;
+  const weeks = source.weeks.map(week => {
+    const songs = rankEntries(week.songs, source.artistsOnly, rules);
+    if (!source.fullRows && songs.length < week.songs.length) needsRefill = true;
+    const ids = new Set(week.songs.map(s => s.id));
+    for (const [index, song] of songs.entries()) {
+      const lead = leadArtists[song.artist] ??= source.artistsOnly ?
+        {name: song.artist, key: song.id} : importLead(song.artist, rules);
       song.rank = index + 1;
       song.slope = 0;
       song.color = defaultArtistColor(lead.key);
-      if (!data.artistsOnly && library.covers.has(song.id)) song.cover = library.covers.get(song.id);
+      if (!source.artistsOnly) {
+        const old = Object.hasOwn(rules.originals, song.id) && rules.originals[song.id];
+        if (old && !ids.has(old)) song.id = old;
+        if (covers.has(song.id)) song.cover = covers.get(song.id);
+      }
     }
-  }
-  setTrends(data.weeks);
-  return {...data, first: 0, leadArtists};
+    if (new Set(songs.map(s => s.id)).size !== songs.length) throw new Error("Ambiguous track replacement.");
+    return {...week, songs};
+  });
+  setTrends(weeks);
+  return {...source, source, weeks, first: source.first ?? 0, leadArtists, needsRefill};
 }
 
-// Keep a single selection per player. Save only the imported Top 10s, so a
-// fresh visit rebuilds colors, artwork references and trends from that range.
+// Keep the latest selection only. Colors, ranks, photos and movement are derived.
 function saveImport(storage, key, data) {
-  const {title, unit, windowWeeks, artistsOnly, plays} = data;
-  const weeks = data.weeks.map(({date, label, heading, gap, songs}) => ({
-    date, label, heading, gap,
-    songs: songs.map(({id, artist, title, minutes}) => ({id, artist, title, minutes}))
-  }));
-  storage.setItem(key, JSON.stringify({title, unit, windowWeeks, artistsOnly, plays, weeks}));
+  storage.setItem(key, JSON.stringify(data.source));
 }
 
 function readImport(json, library) {
   if (!json) return null;
   const data = JSON.parse(json);
-  if (!data.weeks?.length || !data.weeks.every(week =>
-    typeof week.date === "string" && week.songs.length && week.songs.length <= 10 &&
+  if (!Array.isArray(data?.weeks) || !data.weeks.length || !data.weeks.every(week =>
+    typeof week.date === "string" && Array.isArray(week.songs) &&
     week.songs.every(s => typeof s.id === "string" && typeof s.title === "string" &&
       typeof s.artist === "string" && Number.isFinite(s.minutes)))) {
     throw new Error("Invalid saved chart.");
@@ -218,6 +204,12 @@ async function importCharts(files, library) {
     const heading = month + " " + end.getUTCDate() + ", " + end.getUTCFullYear();
     weeks.push({date, label, heading, songs, gap});
   }
-  return prepareImport({...period, weeks, artistsOnly: type === "artistchart",
-    plays: type === "chart", skipped: selected.length - charts.length}, library);
+  const chart = prepareImport({...period, weeks, fullRows: true,
+    artistsOnly: type === "artistchart", plays: type === "chart"}, library);
+  if (!chart.weeks.some(week => week.songs.length)) {
+    throw new Error(chart.artistsOnly ? "No individual artists or groups found in these charts." :
+      "No songs match your artist rules.");
+  }
+  chart.skipped = selected.length - charts.length;
+  return chart;
 }

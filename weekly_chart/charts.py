@@ -2,43 +2,39 @@
 
 import csv
 import re
-import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
+from .artist_rules import ARTIST_ALIASES, ARTISTS_TO_IGNORE, GROUP_NAMES, normalize_name
 
 MIN_PLAYCOUNT = 3
 SONG_HEADER = ("Track ID", "Play Count", "Total Played Minutes", "Artist - Title")
 
-ARTISTS_TO_IGNORE = {"Official Library Study Collection", "<unknown_artist>", ""}
-ARTIST_ALIASES = {
-    "Marina and The Diamonds": "MARINA",
-    "Lana Del Ray": "Lana Del Rey",
-    "May Jailer": "Lana Del Rey",
-    "Kingfisher": "Racing Mount Pleasant",
-}
-GROUP_NAMES = (
-    "Tyler, The Creator",
-    "Black Country, New Road",
-    "The Mamas & The Papas",
-    "Selena Gomez & The Scene",
-    "Years & Years",
-)
-
-# Match known names first, even inside a longer "A, B & C" credit.
-_NAMES = "|".join(map(re.escape, GROUP_NAMES))
-_CREDIT = re.compile(rf"(?:^|, | & )({_NAMES}|.+?)(?=, | & |$)")
-_LEAD_CREDIT = re.compile(rf"({_NAMES}|.+?)(?=,| (?:&|feat\.?|ft\.?|featuring) |$)", re.IGNORECASE)
+# Match the longest known name first, including aliases with punctuation.
+_NAMES = "|".join(map(re.escape, sorted((*GROUP_NAMES, *ARTIST_ALIASES), key=len, reverse=True)))
+_NAME = rf"(?:{_NAMES}|.+?)" if _NAMES else r".+?"
+_CREDIT = re.compile(rf"(?:^|, | & )({_NAME})(?=, | & |$)", re.IGNORECASE)
+_LEAD_CREDIT = re.compile(rf"({_NAME})(?=,| (?:&|feat\.?|ft\.?|featuring) |$)", re.IGNORECASE)
 _ALIAS_NAMES = {name.casefold(): alias for name, alias in ARTIST_ALIASES.items()}
+_IGNORED = {name.casefold() for name in ARTISTS_TO_IGNORE}
+
+
+def canonical_artist(name):
+    name = normalize_name(name)
+    return _ALIAS_NAMES.get(name.casefold(), name)
+
+
+def ignored_artist(name):
+    return normalize_name(name).casefold() in _IGNORED or canonical_artist(name).casefold() in _IGNORED
 
 
 def first_artist_name(credit):
     """Match the first billing, preserving known names like Tyler, The Creator."""
-    credit = unicodedata.normalize("NFC", " ".join(credit.split()))
+    credit = normalize_name(credit)
     match = _LEAD_CREDIT.match(credit)
     name = match.group(1) if match else credit
-    return _ALIAS_NAMES.get(name.casefold(), name)
+    return canonical_artist(name)
 
 
 def first_artist_key(credit):
@@ -54,10 +50,11 @@ class TrackInfo:
 
 def credited_artists(artist):
     """Keep the combined credit and count each individual artist once."""
+    artist = normalize_name(artist)
     names = [artist]
     if " & " in artist:
         names.extend(_CREDIT.findall(artist))
-    canonical = (ARTIST_ALIASES.get(name, name) for name in names if name not in ARTISTS_TO_IGNORE)
+    canonical = (canonical_artist(name) for name in names if not ignored_artist(name))
     return list(dict.fromkeys(canonical))
 
 
@@ -80,7 +77,7 @@ def build_charts(play_counts, lookup, *, progress=None, extra_credits=()):
             progress(
                 f"[{index:03d}/{len(played)}] {plays} {unit}\t{minutes:.2f} min\t{artist}\t{title}"
             )
-        if track.artist in ARTISTS_TO_IGNORE:
+        if ignored_artist(track.artist):
             continue
         if plays >= MIN_PLAYCOUNT:
             songs.append((pid, plays, minutes, f"{track.artist} - {track.title}"))

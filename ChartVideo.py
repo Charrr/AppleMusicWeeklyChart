@@ -9,7 +9,8 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from weekly_chart.charts import ARTIST_ALIASES, GROUP_NAMES, SONG_HEADER, first_artist_key, first_artist_name
+from weekly_chart.artist_rules import ARTIST_ALIASES, ARTISTS_TO_IGNORE, GROUP_NAMES
+from weekly_chart.charts import SONG_HEADER, first_artist_key, first_artist_name
 from weekly_chart.exports import read_removed_duplicates
 from weekly_chart.history import build_timeline, chart_date
 from weekly_chart.rolling import FOLDERS
@@ -62,7 +63,9 @@ def write_player(timeline, output, duplicates=None):
     sources = ROOT / "visualization"
     template = (sources / "player.html").read_text(encoding="utf-8")
     template = template.replace("__ARTIST_COLORS__", (sources / "artist-colors.js").read_text(encoding="utf-8"))
+    template = template.replace("__ARTIST_RULES__", (sources / "artist-rules.js").read_text(encoding="utf-8"))
     template = template.replace("__CSV_IMPORT__", (sources / "csv-import.js").read_text(encoding="utf-8"))
+    template = template.replace("__ARTIST_PHOTOS__", (sources / "artist-photos.js").read_text(encoding="utf-8"))
     template = template.replace("__CHART_TITLE__", timeline["title"])
     template = template.replace("__BRAND__", "Charlie’s Apple Music" if timeline["weeks"] else "Chart Player")
     template = template.replace("__ENDING__", "Week ending" if timeline["windowWeeks"] == 1 else "Period ending")
@@ -72,7 +75,7 @@ def write_player(timeline, output, duplicates=None):
     # Keep replacement links for known tracks without embedding the full library.
     ids = {song["id"] for week in timeline["weeks"] for song in week["songs"]}
     originals = read_removed_duplicates(duplicates) if duplicates else {}
-    rules = dict(header=SONG_HEADER, groups=GROUP_NAMES, aliases=ARTIST_ALIASES,
+    rules = dict(header=SONG_HEADER, groups=GROUP_NAMES, aliases=ARTIST_ALIASES, ignore=ARTISTS_TO_IGNORE,
                  originals={new: old for new, old in originals.items() if old in ids})
     data = dict(timeline, leadArtists=leads, csvRules=rules)
     # Even inside a JSON script block, a song title could close the element.

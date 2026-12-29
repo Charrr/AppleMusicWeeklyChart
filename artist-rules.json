@@ -1,0 +1,20 @@
+{
+  "ARTISTS_TO_IGNORE": [
+    "Official Library Study Collection",
+    "<unknown_artist>",
+    ""
+  ],
+  "ARTIST_ALIASES": {
+    "Marina and The Diamonds": "MARINA",
+    "Lana Del Ray": "Lana Del Rey",
+    "May Jailer": "Lana Del Rey",
+    "Kingfisher": "Racing Mount Pleasant"
+  },
+  "GROUP_NAMES": [
+    "Tyler, The Creator",
+    "Black Country, New Road",
+    "The Mamas & The Papas",
+    "Selena Gomez & The Scene",
+    "Years & Years"
+  ]
+}

@@ -42,11 +42,23 @@ If a track still has no metadata, the script prints its ID and skipped play coun
 
 - `SongChart_END_START.csv` contains the persistent track ID, play count, minutes, and artist/title. Songs need at least three plays. Minutes use whole track seconds multiplied by plays, divided by 60.
 - `ArtistChart_END_START.csv` has no header. Each row contains minutes and artist name. One play is enough. A collaboration credits the full artist string and each individual artist. Artist totals can therefore overlap.
-- [weekly_chart/charts.py](weekly_chart/charts.py) holds the threshold, ignored artists, aliases, and artist names that contain commas or ampersands.
+- [weekly_chart/charts.py](weekly_chart/charts.py) sets the play threshold. Edit [artist-rules.json](artist-rules.json) to change how the scripts handle artist names.
 
 A track appearing for the first time contributes its full count. To link a removed duplicate to its replacement, add a row to `WorkingFolder/AllExports/removed-duplicates.csv` with the header `Old ID,New ID,Artist,Title`. Only the first two columns are used. The mapping applies when the old ID disappears between exports. While both IDs still exist, each keeps its own count.
 
 Missing, empty, or malformed exports stop the comparison. The exporter leaves an `.incomplete` folder if interrupted. Retry the export that day before generating charts. Older exports have no completion marker, so check that their final batch is present.
+
+## Artist rules
+
+`CsvHelper.py`, `RollingCharts.py` and `ChartVideo.py` load [artist-rules.json](artist-rules.json) from the project root on each run. Keep all three keys in the UTF-8 JSON file. Use `[]` for an empty list and `{}` for an empty alias map.
+
+| Key | How it works |
+| --- | --- |
+| `ARTISTS_TO_IGNORE` | Skip a matching artist or alias target before ranking. On song charts the full credit must match. The empty string covers missing artist names. |
+| `ARTIST_ALIASES` | Map each alternate name to its preferred name, for example `"May Jailer": "Lana Del Rey"`. Artist charts combine their minutes. Song charts keep the full credit and use the preferred lead artist for colors. |
+| `GROUP_NAMES` | Treat each listed name as one act even if it contains separators, such as `Tyler, The Creator`, `Black Country, New Road` or `Years & Years`. |
+
+Use the preferred name directly for each alias. Matching ignores case and extra spaces. A malformed file stops the scripts before they write charts. Changes apply on the next run and leave existing CSVs untouched.
 
 ## Explore the interactive Top 10
 
@@ -64,21 +76,41 @@ Drag the slider to move smoothly in either direction. Release it anywhere betwee
 
 The player and video use the same color for all songs by the first credited artist, including collaborations. Colors stay consistent across date ranges. Each track keeps its own line, and the label shows the full artist credit.
 
-Choose **Artist colors** beside the timeline or click a rank badge to edit that artist directly. The menu lists this week's lead artists first, followed by the other artists in the chart. Drag around the wheel to change hue, move toward the center for less saturation, and adjust brightness below. You can also enter a six-digit hex color. **Reset color** restores the selected artist's original color. **Done** closes the menu and resumes playback if it was running.
+Open **…** (More options) beside the timeline for **Import CSVs**, **Artist colors** and **Artist rules**. Use the up and down arrow keys to navigate, Enter to select, or Escape to close the menu.
+
+Choose **Artist colors** or click a rank badge to edit that artist directly. The menu lists this week's lead artists first, followed by the other artists in the chart. Drag around the wheel to change hue, move toward the center for less saturation, and adjust brightness below. You can also enter a six-digit hex color. **Reset color** restores the selected artist's original color. **Done** closes the menu and resumes playback if it was running.
 
 The player saves changes in browser storage when available. Browsers can store preferences separately for each local HTML file. These edits affect playback only and leave CSVs and video exports unchanged.
 
 On macOS, the exporter uses Swift to read album covers from your local Music library. It checks the track ID and known replacement IDs first. If those are missing, it uses an exact title and artist match only when a single library track matches. The HTML embeds each distinct thumbnail once, so covers work offline. Missing covers get a music note. If no artwork is available, the chart uses its original layout. Add `--no-artwork` to skip the lookup entirely.
 
+### Import artist rules in the browser
+
+The player includes a copy of the rules from when it was built. Open **Artist rules** on the welcome screen or choose **… → Artist rules** while viewing a chart.
+
+1. Edit [artist-rules.json](artist-rules.json) or use **Download JSON** to get the active rules.
+2. Choose **Import Artist Rules** and select the edited file. The player validates all three sections before replacing the current rules. It recalculates the chart at the current slider position and remembers the rules for future imports in this browser.
+3. Use **Restore defaults** to return to the rules built into the player.
+
+The website cannot read changes to the project file automatically. Import the file again after editing it. Browser changes leave the project file, charts on disk, and other browsers unchanged.
+
 ### Import charts in the browser
 
-Choose **Import CSVs** or drop one or more files from the same series onto the page. On a Mac, Shift-click a range or Command-click individual files. The player sorts them by ending date, opens on the latest chart and uses the first ten rows of each file in their original order. Press **Replay** to watch from the beginning. Gold rings on the slider mark missing dates. Lines and rank comparisons stop at those gaps.
+Choose **Import CSVs** on the welcome screen or **… → Import CSVs** from the player. You can also drop one or more files from the same series onto the page. On a Mac, Shift-click a range or Command-click individual files. The player sorts them by ending date, opens on the latest chart and uses the first ten eligible rows of each file in their original order. Press **Replay** to watch from the beginning. Gold rings on the slider mark missing dates. Lines and rank comparisons stop at those gaps.
 
 Keep the exported filenames, such as `SongChart_2026.01.30_2026.01.02.csv`. The first date is the end of the period and the second is its start. The player reads UTF-8 song charts with the columns `Track ID`, `Play Count`, `Total Played Minutes` and `Artist - Title`. You can select the entire set of CSVs in the four-week folder. Song charts take priority over companion artist charts. Select only `ArtistChart_*.csv` for artist rankings or only legacy `Chart_*.csv` for play counts.
 
 **Each valid import replaces the entire previous chart.** Select every date you want to keep. For example, importing the 52 weekly files ending January 2 through December 25, 2026 makes January 2 week 1. All entries on that date start as new, and the graph, slider, artist menu and re-entry history use only those 52 files. An invalid selection leaves the last good chart intact.
 
-The browser processes the files locally and saves just the latest Top 10 series for that page. Reopening it in the same browser profile restores the selection while site storage is available. Clearing site data removes it. Artist color preferences are saved separately. Dated players can reuse covers already embedded for matching track IDs. Imports leave the HTML and CSV files unchanged.
+The browser processes the files locally. It saves the ranked entries from only the latest selection for that page, including rows below the Top 10, so changing rules can promote previously hidden entries. Dated players and older browser saves may contain only the Top 10. Import the original CSVs once to make all rows available. Dated players can reuse covers already embedded for matching track IDs.
+
+Reopening the player in the same browser profile restores the selection while site storage is available. Artist rules and color preferences are saved separately. Clearing site data removes these settings and the saved selection. Imports leave the HTML and CSV files unchanged.
+
+### Artist charts and photos
+
+Select only `ArtistChart_*.csv` files to see the artist Top 10. The player skips joint credits such as “ROSALÍA, Björk & Yves Tumor” before assigning ranks. Individual artists already have their own minutes in the CSV. If multiple names map to the same artist, the player adds their minutes and ranks the combined entry. Add any single act that the filter mistakes for a collaboration to `GROUP_NAMES`.
+
+**Artist Photos** is on by default. It looks up visible artists by name on English Wikipedia and loads matching thumbnails from Wikimedia Commons. Click a photo for its credits and license. Names can be ambiguous, and missing pictures or an offline connection leave the artist’s initials visible. Turn the option off before importing to skip these lookups. The setting is remembered in the browser. The player never sends CSV files, dates, ranks or listening minutes to Wikimedia. Song charts retain full credits and use their existing cover artwork.
 
 ### Four-week Top 10
 

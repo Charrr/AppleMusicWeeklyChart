@@ -6,9 +6,9 @@ const {join} = require("node:path");
 const {test} = require("node:test");
 const vm = require("node:vm");
 
-// Load the same two standalone scripts in the same order as the HTML player.
-const player = vm.createContext({TextDecoder, TextEncoder});
-for (const name of ["artist-colors.js", "csv-import.js"]) {
+// Load the standalone scripts in the same order as the HTML player.
+const player = vm.createContext({TextDecoder, TextEncoder, URLSearchParams});
+for (const name of ["artist-colors.js", "artist-rules.js", "csv-import.js", "artist-photos.js"]) {
   vm.runInContext(readFileSync(join(__dirname, "../visualization", name), "utf8"), player);
 }
 const header = "Track ID,Play Count,Total Played Minutes,Artist - Title\r\n";
@@ -16,9 +16,10 @@ const archive = {
   weeks: [{songs: [{id: "a", cover: 0}]}],
   leadArtists: {},
   csvRules: {
+    ignore: [],
     header: header.trim().split(","),
     originals: {replacement: "a"},
-    groups: ["Tyler, The Creator"],
+    groups: ["Tyler, The Creator", "Black Country, New Road", "Years & Years"],
     aliases: {"May Jailer": "Lana Del Rey"}
   }
 };
@@ -93,6 +94,121 @@ test("reads both artist layouts, monthly dates and legacy play counts", async ()
   const legacy = await load(file("Chart_2026.01.16_2026.01.02.csv", "a,57,Artist - Song"));
   assert.equal(legacy.plays, true);
   assert.equal(legacy.weeks[0].songs[0].minutes, 57);
+});
+
+test("artist imports skip collaborations before ranking without changing minutes or song credits", async () => {
+  const first = file("ArtistChart_2026.01.09_2026.01.02.csv",
+    '150,"ROSALÍA, Björk & Yves Tumor"\n130,Björk & ROSALÍA\n120,Björk feat. Yves Tumor\n' +
+    '90,ROSALÍA\n88,Björk\n86,Yves Tumor\n80,"Tyler, The Creator"\n79,Years & Years\n' +
+    '78,"Black Country, New Road"\n77,"Tyler, The Creator & Guest"\n' +
+    '76,A\n75,B\n74,C\n73,D\n72,E');
+  const second = file("ArtistChart_2026.01.16_2026.01.09.csv",
+    '"ROSALÍA, Björk",110\nBjörk,90\nROSALÍA,88\nYves Tumor,85');
+  const chart = await load(first, second);
+  const [a, b] = chart.weeks;
+  assert.deepEqual(Array.from(a.songs, s => s.title), ["ROSALÍA", "Björk", "Yves Tumor",
+    "Tyler, The Creator", "Years & Years", "Black Country, New Road", "A", "B", "C", "D"]);
+  assert.equal(a.songs[0].minutes, 90);
+  assert.equal(a.songs[9].rank, 10);
+  assert.equal(b.songs[0].move, "1");
+  assert.equal(b.songs[1].move, "-1");
+  assert.equal(Object.keys(chart.leadArtists).length, 10);
+  await assert.rejects(load(file(first.name, "20,A & B")), /No individual artists/);
+  const song = await load(file(week(0, "").name, header + '1,3,10,"ROSALÍA, Björk & Yves Tumor - Track"'));
+  assert.equal(song.weeks[0].songs[0].artist, "ROSALÍA, Björk & Yves Tumor");
+});
+
+test("older saved artist charts drop combined entries and recalculate movement", async () => {
+  const raw = await load(file("ArtistChart_2026.01.09_2026.01.02.csv", "11,A\n10,B"),
+    file("ArtistChart_2026.01.16_2026.01.09.csv", "12,B"));
+  raw.weeks[0].songs[0].artist = "A & B";
+  const chart = player.readImport(JSON.stringify({...raw, fullRows: false, source: undefined}), library);
+  assert.equal(chart.needsRefill, true);
+  assert.equal(chart.weeks[0].songs[0].rank, 1);
+  assert.equal(chart.weeks[1].songs[0].move, "0");
+  assert.deepEqual(Object.keys(chart.leadArtists), ["B"]);
+});
+
+const custom = {
+  ARTISTS_TO_IGNORE: ["Solo"],
+  ARTIST_ALIASES: {"Alias": "Original", "Old Name": "Solo"},
+  GROUP_NAMES: ["A & B"]
+};
+const customLibrary = player.withArtistRules(library, player.parseArtistRules(JSON.stringify(custom)));
+
+test("validates the shared JSON format and rejects invalid replacements", () => {
+  const defaults = readFileSync(join(__dirname, "../artist-rules.json"), "utf8");
+  assert.equal(JSON.stringify(player.parseArtistRules("\uFEFF" + defaults)), JSON.stringify(JSON.parse(defaults)));
+  assert.throws(() => player.parseArtistRules("{"), /Invalid JSON/);
+  assert.throws(() => player.parseArtistRules("{}"), /exactly/);
+  for (const invalid of [{GROUP_NAMES: ["A", " a "]}, {GROUP_NAMES: [" "]}, {header: []},
+    {ARTISTS_TO_IGNORE: [3]}, {ARTIST_ALIASES: []}, {ARTIST_ALIASES: {A: ""}},
+    {ARTIST_ALIASES: {A: "B", a: "C"}}]) {
+    assert.throws(() => player.parseArtistRules(JSON.stringify({...custom, ...invalid})));
+  }
+});
+
+test("changing rules refills the top ten, merges aliases and is reversible on reload", async () => {
+  const files = [file("ArtistChart_2026.01.09_2026.01.02.csv",
+    "100,A & B\n95,A & B & Guest\n90,Solo\n85,Old Name\n80,Original\n70,ALIAS\n" +
+    "60,C\n55,D\n50,E\n45,F\n40,G\n35,H\n30,I\n25,J"),
+    file("ArtistChart_2026.01.16_2026.01.09.csv", "100,A & B\n90,Alias\n80,Solo")];
+  const before = await load(...files);
+  assert.equal(before.weeks[0].songs[0].artist, "Solo");
+  const changed = player.prepareImport(before.source, customLibrary);
+  assert.deepEqual(Array.from(changed.weeks[0].songs, s => s.title),
+    ["Original", "A & B", "C", "D", "E", "F", "G", "H", "I", "J"]);
+  assert.equal(changed.weeks[0].songs[0].minutes, 150);
+  assert.equal(changed.weeks[1].songs[0].move, "1");
+  assert.equal(changed.needsRefill, false);
+  assert.deepEqual((await player.importCharts(files, customLibrary)).weeks, changed.weeks);
+  const saved = new Map();
+  player.saveImport({setItem: saved.set.bind(saved)}, "chart", changed);
+  assert.deepEqual(player.readImport(saved.get("chart"), customLibrary).weeks, changed.weeks);
+  assert.deepEqual(player.readImport(saved.get("chart"), library).weeks, before.weeks);
+});
+
+test("song credits stay intact while artist rules update colors, rank, and cover matching", async () => {
+  const csv = file(week(0, "").name, header + "0,3,40,solo - Skip\n" +
+    "replacement,3,30,A & B & Guest - Title\n2,3,20,Alias feat. Guest - Two\n3,3,10,Original - Three");
+  const chart = await player.importCharts([csv], customLibrary);
+  const [first, second, third] = chart.weeks[0].songs;
+  assert.equal(first.artist, "A & B & Guest");
+  assert.equal(first.rank, 1);
+  assert.equal(first.cover, 0);
+  assert.equal(chart.leadArtists[first.artist].name, "A & B");
+  assert.equal(second.artist, "Alias feat. Guest");
+  assert.equal(second.color, third.color);
+  assert.equal(player.prepareImport(chart.source, library).weeks[0].songs[0].artist, "solo");
+});
+
+test("artist pictures use music pages, follow redirects and link back to Commons", async () => {
+  const src = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Test.jpg/160px-Test.jpg";
+  const page = {title: "Rosalía", description: "Spanish singer-songwriter",
+    pageimage: "Test portrait.jpg", thumbnail: {source: src}};
+  const query = {redirects: [{from: "Example", to: "Example (band)"}], pages: [
+    page, {...page, title: "Example (band)", description: "British rock band"},
+    {...page, title: "Other", description: "American city"},
+    {...page, title: "Single", description: "Song by a singer"},
+    {...page, title: "Unsafe", thumbnail: {source: "https://example.org/avatar.jpg"}},
+    {...page, title: "Ambiguous", pageprops: {disambiguation: ""}}
+  ]};
+  const results = player.matchPortraits(["ROSALÍA", "Example", "Other", "Single", "Unsafe", "Ambiguous"], query);
+  assert.deepEqual([...results.keys()], ["ROSALÍA", "Example"]);
+  assert.equal(results.get("ROSALÍA").src, src);
+  assert.equal(results.get("ROSALÍA").credit, "https://commons.wikimedia.org/wiki/File:Test%20portrait.jpg");
+  assert.equal(player.artistInitials("Yves Tumor"), "YT");
+  assert.equal(player.artistInitials("Björk"), "B");
+  player.fetch = async (url, options) => {
+    const request = new URL(url);
+    assert.equal(request.origin, "https://en.wikipedia.org");
+    assert.equal(request.searchParams.get("pilicense"), "free");
+    assert.equal(options.credentials, "omit");
+    assert.equal(options.referrerPolicy, "no-referrer");
+    assert.ok(request.searchParams.get("titles").startsWith("Example|"));
+    return {ok: true, json: async () => ({query})};
+  };
+  assert.equal((await player.lookupPortraits(["ROSALÍA", "Example"])).size, 2);
 });
 
 test("reopening a shorter import retains only its dates, artists and movement history", async () => {

@@ -56,6 +56,7 @@ body {
 .wordmark svg { width: 28px; color: var(--accent) }
 .privacy { font-size: 0.9rem; color: #b7b6cd; gap: 7px }
 .privacy svg { width: 17px }
+.tools { display: flex; align-items: center; gap: 20px }
 .intro {
   text-align: center;
   align-self: center;
@@ -91,6 +92,21 @@ body {
 .drop-hint { display: block; color: #a9aabe; margin-top: 1rem; font-size: 0.94rem }
 .format { color: #a9aabe; text-align: center; font-size: 0.94rem; line-height: 1.6 }
 .format b { color: #deddea; font-weight: 570 }
+#photo-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d3d3e2;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+  font-size: 0.94rem;
+}
+#photos { width: 17px; height: 17px; margin: 0; accent-color: var(--accent) }
+.heading #photo-option { margin-left: 1.4em }
+.heading #photo-option small { display: none }
+#photo-option small { font-size: inherit; color: var(--muted) }
 .trails { position: absolute; z-index: -1; width: 100%; height: 100%; pointer-events: none }
 .trails path { fill: none; stroke-width: 6; stroke-linecap: round }
 .trails circle { stroke: #100e1a; stroke-width: 4 }
@@ -121,7 +137,7 @@ body.dragging::after {
   .format { font-size: 0.875rem }
 }
 @media (max-width: 420px) {
-  .privacy span { display: none }
+  .heading:has(#photo-option:not([hidden])) h1 svg { display: none }
 }
 main {
   width: min(100%, 2040px);
@@ -230,6 +246,20 @@ ol {
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 .cover img:not([src]) { display: none }
 .cover::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #ffffff18 }
+.artist-chart .cover { border-radius: 50%; font-weight: 680 }
+.artist-chart .cover::before { content: attr(data-initials); font-size: calc(var(--cover) * 0.4) }
+.artist-chart .cover::after { pointer-events: none }
+.artist-chart .cover a { position: absolute; inset: 0; border-radius: inherit }
+.artist-chart .cover a:focus-visible { outline: 2px solid white; outline-offset: -3px }
+.artist-chart .cover img { object-position: center 27% }
+.artist-chart .details span { display: none }
+.artist-chart .details b {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
 .credit b, .credit span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .credit b { letter-spacing: -0.025em; font-weight: 680; line-height: 1.2 }
 .credit span { font-size: max(12px, 0.76em); font-weight: 500; color: #b0b0c4; margin-top: 0.09em }
@@ -325,21 +355,51 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
   pointer-events: none;
   transform: translateX(-50%);
 }
-.tools { display: flex; align-items: center; gap: 8px }
-.tools button {
+.tools button, #more {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
-  height: clamp(38px, 3.2vw, 52px);
+  justify-content: center;
+  height: clamp(44px, 3.2vw, 52px);
   border-radius: 100px;
   background-color: #ffffff0a;
   border: 1px solid #ffffff24;
-  font-size: clamp(13px, 1.05vw, 18px);
-  font-weight: 600;
-  white-space: nowrap;
 }
-.tools svg { width: 1.4em }
+.tools button { padding: 0 12px; font-size: clamp(14px, 1.05vw, 18px); font-weight: 600; white-space: nowrap }
+.tools button svg { width: 1.4em }
+.more { position: relative }
+#more { aspect-ratio: 1 }
+#more svg { width: 55%; fill: currentColor }
+#more:hover, #more[aria-expanded="true"] { background: #ffffff18 }
+#actions {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 4;
+  width: min(13.5rem, 100vw - 32px);
+  max-height: calc(100dvh - 80px);
+  overflow: auto;
+  padding: 6px;
+  background: #222233;
+  border: 1px solid #ffffff24;
+  border-radius: 16px;
+  box-shadow: 0 10px 38px #0008;
+}
+#actions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 1rem;
+  font-weight: 550;
+}
+#actions svg { width: 20px; flex-shrink: 0; color: #d3d3e2 }
+#actions button:enabled:hover, #actions button:focus-visible { background: #ffffff12 }
+#actions button:focus-visible { outline-offset: -2px }
 #notice {
   position: absolute;
   left: 0;
@@ -362,7 +422,7 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
 #notice.error { border-color: #ff7188; background: #371e2b }
 #notice button { width: 30px; flex-shrink: 0; height: 30px; font-size: 21px }
 .tick.gap { outline: 2px solid #ffcc79; z-index: 1 }
-#colors {
+dialog {
   color: var(--ink);
   background: #1b1b2a;
   border: 1px solid #ffffff24;
@@ -374,11 +434,22 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
   box-shadow: 0 12px 64px #0009;
   font-size: 15px;
 }
-#colors::backdrop { background: #05050d38 }
+dialog::backdrop { background: #05050d38 }
 .menu-row { display: flex; justify-content: space-between; align-items: center; gap: 12px }
-#colors h2 { font-size: 21px; letter-spacing: -0.035em; margin: 0 }
-#colors button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-weight: 600 }
-#colors #done { color: #ff8296; margin-right: -10px }
+dialog h2 { font-size: 21px; letter-spacing: -0.035em; margin: 0 }
+dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-weight: 600 }
+#done, #rules-done { color: #ff8296; margin-right: -10px }
+#rules-dialog { width: min(390px, 100vw - 24px); margin: auto }
+#rules-dialog p { line-height: 1.5; color: #c1c0d0; font-size: 1rem }
+#rules-dialog #rules-summary, #rules-dialog #rules-limit, #rules-dialog #rules-status { font-size: 0.875rem }
+#rules-summary { border-block: 1px solid var(--rule); padding: 15px 0 }
+#rules-summary strong { display: block; color: var(--ink); font-size: 15px }
+#import-rules { width: 100%; padding: 13px; background: #ff5674; color: #1b0711; margin: 4px 0 10px }
+#import-rules:hover { background: #ff7890 }
+#download-rules { color: var(--ink); font-size: 14px; text-underline-offset: 3px }
+#reset-rules { margin-right: -10px }
+#rules-dialog #rules-status { color: #69e4be; margin: 10px 0 0 }
+#rules-dialog #rules-status.error { color: #ff92a4 }
 .choice, .hex-field {
   display: flex;
   align-items: center;
@@ -458,11 +529,6 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
 #reset-color { display: flex; align-items: center; gap: 8px }
 #reset-color::before { width: 14px; height: 14px; background: var(--original) }
 #storage-warning { font-size: 13px; color: var(--muted); margin: 12px 0 0 }
-@media (max-width: 1000px) {
-  .tools button { height: 44px; width: 44px; justify-content: center; padding: 0 }
-  .tools span { display: none }
-  .tools { gap: 4px }
-}
 @media (max-width: 840px) {
   #brand, .date span { display: none }
   #notice { max-width: 100% }
@@ -470,6 +536,10 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
   .chart, .chart.with-artwork { grid-template-columns: minmax(0, 1fr) max(55%, 330px) }
 }
 @media (max-width: 600px) {
+  .privacy { display: none }
+  #photo-option { font-size: 0.875rem }
+  .heading #photo-option { margin-left: 0.7em; gap: 5px }
+  .heading #photo-option .long { display: none }
   :root {
     --columns: var(--badge) minmax(0, 1fr) 40px 42px;
     --badge: 25px;
@@ -497,10 +567,10 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
   label { font-size: 13px }
   .move { font-size: 10px; letter-spacing: 0 }
 }
-@media (max-width: 400px) {
-  #unit { display: none }
-}
 @media (max-width: 350px) {
+  .wordmark svg { display: none }
+  #unit { display: none }
+  .heading #photo-option { font-size: 0.8rem; margin-left: 0.4em }
   .transport { gap: 0 }
   label[for="week"] { font-size: 12px; letter-spacing: 0.05em }
 }
@@ -515,10 +585,18 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
         <path d="M4 24v16M15 14v36M26 4v56M37 17v30M48 10v44M59 21v22" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
       </svg>Chart Player
     </div>
-    <div class="privacy">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-        <rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/>
-      </svg><div>Private<span> to this browser</span></div>
+    <div class="tools">
+      <div class="privacy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/>
+        </svg><div>CSVs stay local</div>
+      </div>
+      <button id="rules" aria-label="Artist rules" title="Artist rules" aria-haspopup="dialog" aria-controls="rules-dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>
+        </svg>
+        <span>Artist rules</span>
+      </button>
     </div>
   </div>
   <svg class="trails" viewBox="0 0 1440 820" preserveAspectRatio="none" aria-hidden="true">
@@ -560,7 +638,13 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
     </button>
     <span class="drop-hint">or drop files anywhere</span>
   </div>
-  <div class="format">Select one or more dated <b>SongChart</b> or <b>ArtistChart</b> CSVs.<br>Only your latest selection is saved in this browser.</div>
+  <div class="format">
+    Select one or more dated <b>SongChart</b> or <b>ArtistChart</b> CSVs.<br>
+    <label id="photo-option" title="Look up artist names on Wikipedia for artist charts">
+      <input type="checkbox" id="photos" checked aria-label="Artist photos from Wikipedia">
+      <span><span class="long">Artist </span>Photos<small> · Look up names on Wikipedia</small></span>
+    </label>
+  </div>
 </section>
 <main hidden>
   <header>
@@ -602,24 +686,47 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
       <div class="ends" aria-hidden="true"><span></span><span></span></div>
       <div id="tip" hidden></div>
     </div>
-    <div class="tools">
-      <button id="import" aria-label="Import CSVs" title="Replace this chart with a new selection of CSVs">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 15V3m-5 5 5-5 5 5M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/>
-        </svg>
-        <span>Import CSVs</span>
-      </button>
-      <button id="options" aria-label="Artist colors" title="Artist colors" aria-haspopup="dialog" aria-controls="colors">
+    <div class="more">
+      <button id="more" aria-label="More options" title="More options" aria-haspopup="menu" aria-expanded="false" aria-controls="actions">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="7" r="6" fill="#ff7188"/>
-          <circle cx="7" cy="16" r="6" fill="#69e4be"/>
-          <circle cx="17" cy="16" r="6" fill="#9d8aff"/>
+          <circle cx="4.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/>
         </svg>
-        <span>Artist colors</span>
       </button>
+      <div id="actions" role="menu" aria-labelledby="more" hidden>
+        <button id="import" role="menuitem" tabindex="-1" title="Replace this chart with a new selection of CSVs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 15V3m-5 5 5-5 5 5M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/>
+          </svg>
+          Import CSVs
+        </button>
+        <button id="options" role="menuitem" tabindex="-1" aria-haspopup="dialog" aria-controls="colors">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="7" r="6" fill="#ff7188"/>
+            <circle cx="7" cy="16" r="6" fill="#69e4be"/>
+            <circle cx="17" cy="16" r="6" fill="#9d8aff"/>
+          </svg>
+          Artist colors
+        </button>
+      </div>
     </div>
   </footer>
 </main>
+<dialog id="rules-dialog" aria-labelledby="rules-title">
+  <div class="menu-row">
+    <h2 id="rules-title">Artist rules</h2>
+    <button id="rules-done">Done</button>
+  </div>
+  <p id="rules-summary"><strong></strong><span></span></p>
+  <p>Download the current rules to edit them. Importing a JSON file replaces all three lists for this chart and future imports in this browser.</p>
+  <p id="rules-limit" hidden>This chart only contains the original Top 10. Import the CSVs again to include lower ranks and previously filtered names.</p>
+  <input id="rules-file" type="file" accept=".json,application/json" hidden>
+  <button id="import-rules">Import Artist Rules</button>
+  <div class="menu-row">
+    <a id="download-rules" download="artist-rules.json">Download JSON</a>
+    <button id="reset-rules">Restore defaults</button>
+  </div>
+  <p id="rules-status" role="status"></p>
+</dialog>
 <dialog id="colors" aria-labelledby="color-title">
   <div class="menu-row">
     <h2 id="color-title">Artist colors</h2>
@@ -651,14 +758,27 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
 </dialog>
 <script id="data" type="application/json">__TIMELINE__</script>
 <script>__ARTIST_COLORS__</script>
+<script>__ARTIST_RULES__</script>
 <script>__CSV_IMPORT__</script>
+<script>__ARTIST_PHOTOS__</script>
 <script>
 "use strict";
 const $ = selector => document.querySelector(selector);
 let embedded = JSON.parse($("#data").textContent);
 $("#data").remove();
-const library = chartLibrary(embedded);
+const baseLibrary = chartLibrary(embedded);
+const defaultRules = defaultArtistRules(embedded.csvRules);
+const rulesKey = "appleMusicWeeklyChart.artistRules.v1";
+let library = baseLibrary, customRules = null, activeSource, activeImported;
 const storageKey = "appleMusicWeeklyChart.latest.v1:" + location.pathname.replace(/\/index\.html$/, "/");
+const photos = $("#photos");
+const photoKey = "appleMusicWeeklyChart.artistPhotos";
+let portraits;
+try { photos.checked = localStorage.getItem(photoKey) !== "off" } catch {}
+photos.addEventListener("change", () => {
+  try { localStorage.setItem(photoKey, photos.checked ? "on" : "off") } catch {}
+  if (artistsOnly) updatePortraits();
+});
 // Warm the browser's image cache before scrolling through the timeline.
 const covers = (embedded.artwork || []).map(jpeg => {
   const image = new Image();
@@ -688,7 +808,7 @@ function makeRow() {
   li.className = "song";
   li.hidden = true;
   li.innerHTML = '<button class="rank" aria-haspopup="dialog"></button><div class="credit">' +
-    '<div class="cover" aria-hidden="true"><img alt="" draggable="false"></div>' +
+    '<div class="cover"><img alt="" draggable="false"></div>' +
     '<div class="details"><b></b><span></span></div></div>' +
     '<span class="move"></span><span class="minutes"></span>';
   li.querySelector("img").onerror = event => event.target.removeAttribute("src");
@@ -710,6 +830,22 @@ function showDate(index) {
 }
 
 const displayed = new WeakMap();
+function showPortrait(tile, artist) {
+  tile.dataset.initials = artistInitials(artist);
+  if (portraits) portraits.bind(tile, artist);
+  else tile.replaceChildren();
+}
+
+function updatePortraits() {
+  portraits?.stop();
+  portraits = artistsOnly && photos.checked ? createArtistPhotos() : null;
+  if (!artistsOnly) return;
+  for (const row of rows) {
+    const song = displayed.get(row);
+    if (song) showPortrait(row.querySelector(".cover"), song.artist);
+  }
+}
+
 function labelSong(row, song) {
   const previous = displayed.get(row);
   if (previous === song) return;
@@ -721,7 +857,9 @@ function labelSong(row, song) {
   badge.title = "Edit color for " + leadArtists[artist].name;
   badge.setAttribute("aria-label", "Rank " + rank + ". " + badge.title);
   const [tile, details] = credit.children;
-  if (previous?.cover !== song.cover) {
+  if (artistsOnly) {
+    showPortrait(tile, artist);
+  } else if (previous?.cover !== song.cover) {
     const cover = covers[song.cover];
     if (cover) tile.firstChild.src = cover.src;
     else tile.firstChild.removeAttribute("src");
@@ -904,7 +1042,9 @@ function draw(position) {
 }
 
 // Replace the timeline only after validation.
-function showTimeline(data, imported = true) {
+function showTimeline(data, imported = true, start) {
+  activeSource = data.source;
+  activeImported = imported;
   cancelAnimationFrame(frame);
   playing = false;
   scrub = highlighted = null;
@@ -912,6 +1052,11 @@ function showTimeline(data, imported = true) {
   $("#tip").textContent = "";
   $("#welcome").hidden = true;
   $("main").hidden = false;
+  // Keep the rules button on the welcome screen until a chart is available.
+  const rulesButton = $("#rules");
+  rulesButton.setAttribute("role", "menuitem");
+  rulesButton.tabIndex = -1;
+  actions.append(rulesButton);
   $(".chart").append(notice);
   notice.hidden = true;
   ({weeks, leadArtists, first, artistsOnly = false, plays = false, unit = "Week"} = data);
@@ -923,11 +1068,16 @@ function showTimeline(data, imported = true) {
   // A shorter selection must also clear the old hidden rows and hover targets.
   rows = Array.from({length: 20}, makeRow);
   $("ol").replaceChildren(...rows);
+  updatePortraits();
+  $("#brand").hidden = artistsOnly;
+  $(".heading").append($("#photo-option"));
+  $("#photo-option").hidden = !artistsOnly;
   $("main h1").lastChild.textContent = data.title;
   if (imported) $("#brand").textContent = count === 1 ? "1 chart" : count + " charts";
   document.title = data.title + " · " + (imported ? "Chart Player" : $("#brand").textContent);
   $(".date .caption").textContent = data.windowWeeks === 1 ? "Week ending" : "Period ending";
-  $(".chart").classList.toggle("with-artwork", !artistsOnly && covers.length > 0);
+  $(".chart").classList.toggle("artist-chart", artistsOnly);
+  $(".chart").classList.toggle("with-artwork", artistsOnly || covers.length > 0);
   $("#credit-label").textContent = artistsOnly ? "Artist" : "Song / Artist";
   $("#metric").textContent = plays ? "Plays" : "Minutes";
   $("#metric").dataset.short = plays ? "Plays" : "Min";
@@ -953,7 +1103,7 @@ function showTimeline(data, imported = true) {
     return tick;
   });
   $(".rail").replaceChildren(...ticks);
-  position = first === 0 ? last : first;
+  position = start ?? (first === 0 ? last : first);
   current = Math.round(position);
   showDate(current);
   resizeGraph();
@@ -1092,13 +1242,56 @@ range.addEventListener("input", scrubToSlider);
 play.addEventListener("click", toggle);
 $("#back").addEventListener("click", () => stepWeek(-1));
 $("#next").addEventListener("click", () => stepWeek(1));
+
+const more = $("#more");
+const actions = $("#actions");
+function openActions(lastItem = false) {
+  actions.hidden = false;
+  more.setAttribute("aria-expanded", "true");
+  const items = actions.querySelectorAll("button:enabled");
+  items[lastItem ? items.length - 1 : 0].focus();
+}
+function closeActions(restoreFocus = false) {
+  actions.hidden = true;
+  more.setAttribute("aria-expanded", "false");
+  if (restoreFocus) more.focus();
+}
+more.addEventListener("click", () => actions.hidden ? openActions() : closeActions(true));
+// Close before opening a dialog or file picker so focus returns to More.
+actions.addEventListener("click", event => {
+  if (event.target.closest("button")) closeActions(true);
+}, {capture: true});
+for (const name of ["pointerdown", "focusin"]) {
+  document.addEventListener(name, event => {
+    if (!actions.hidden && !more.parentElement.contains(event.target)) closeActions();
+  });
+}
+$(".more").addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const {key} = event;
+  if (actions.hidden) {
+    if (key !== "ArrowDown" && key !== "ArrowUp") return;
+    openActions(key === "ArrowUp");
+  } else {
+    event.stopPropagation();
+    if (key === "Tab") return closeActions(true);
+    if (key === "Escape") closeActions(true);
+    else if (key === "Home" || key === "End") openActions(key === "End");
+    else if (key === "ArrowUp" || key === "ArrowDown") {
+      const items = [...actions.querySelectorAll("button:enabled")];
+      const next = items.indexOf(document.activeElement) + (key === "ArrowDown" ? 1 : -1);
+      items[(next + items.length) % items.length].focus();
+    } else return;
+  }
+  event.preventDefault();
+});
 document.addEventListener("keydown", event => {
-  if (!weeks || $("#colors").open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!weeks || event.defaultPrevented || $("dialog[open]") || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === "ArrowRight" || event.key === "ArrowUp") stepWeek(1);
   else if (event.key === "ArrowLeft" || event.key === "ArrowDown") stepWeek(-1);
   else if (event.key === "Home") seek(first);
   else if (event.key === "End") seek(last);
-  else if (event.code === "Space" && event.target.tagName !== "BUTTON") {
+  else if (event.code === "Space" && event.target.tagName !== "BUTTON" && event.target !== photos) {
     if (!event.repeat) toggle();
   } else return;
   event.preventDefault();
@@ -1143,7 +1336,7 @@ $("#files").addEventListener("change", event => {
 document.addEventListener("dragover", event => {
   if (!event.dataTransfer.types.includes("Files")) return;
   event.preventDefault();
-  if (!$("#colors").open) document.body.classList.add("dragging");
+  if (!$("dialog[open]")) document.body.classList.add("dragging");
 });
 document.addEventListener("dragleave", event => {
   if (!event.relatedTarget) document.body.classList.remove("dragging");
@@ -1155,8 +1348,9 @@ document.addEventListener("drop", event => {
 });
 
 async function replaceCharts(files) {
-  if (!files.length || $("#import").disabled || $("#colors").open) return;
-  $("#import").disabled = $("#choose").disabled = true;
+  if (!files.length || $("#import").disabled || $("dialog[open]")) return;
+  closeActions();
+  more.disabled = $("#rules").disabled = $("#import").disabled = $("#choose").disabled = true;
   notify("Reading charts…");
   try {
     const imported = await importCharts(files, library);
@@ -1176,17 +1370,104 @@ async function replaceCharts(files) {
   } catch (error) {
     notify(error.message, true);
   } finally {
-    $("#import").disabled = $("#choose").disabled = false;
+    more.disabled = $("#rules").disabled = $("#import").disabled = $("#choose").disabled = false;
   }
 }
 
+const rulesDialog = $("#rules-dialog");
+const rulesStatus = $("#rules-status");
+function describeRules(message = "", error = false) {
+  const rules = customRules ?? defaultRules;
+  const aliases = Object.keys(rules.ARTIST_ALIASES).length;
+  $("#rules-summary strong").textContent = customRules ? "Custom rules" : "Built-in rules";
+  $("#rules-limit").hidden = !activeSource || !!activeSource.fullRows;
+  $("#rules-summary span").textContent = [
+    rules.ARTISTS_TO_IGNORE.length + " ignored",
+    aliases + (aliases === 1 ? " alias" : " aliases"),
+    rules.GROUP_NAMES.length + (rules.GROUP_NAMES.length === 1 ? " group" : " groups")
+  ].join(" · ");
+  $("#download-rules").href = "data:application/json;charset=utf-8," +
+    encodeURIComponent(JSON.stringify(rules, null, 2) + "\n");
+  $("#reset-rules").disabled = !customRules;
+  rulesStatus.textContent = message;
+  rulesStatus.classList.toggle("error", error);
+}
+
+// The original dated player may have movement history before its first week.
+// Retain those flags and keep color edits out of the source rows.
+function datedTimeline(source) {
+  return {...source, source, weeks: structuredClone(source.weeks)};
+}
+
+function chartWarning(chart) {
+  if (!chart.weeks.some(week => week.songs.length)) {
+    return "No entries match the current artist rules. Change the rules or import other CSVs.";
+  }
+  if (chart.needsRefill) return "Only the original Top 10 was saved. Import the CSVs again to fill the remaining places.";
+}
+
+function applyRules(rules) {
+  const next = rules ? withArtistRules(baseLibrary, rules) : baseLibrary;
+  // Rebuild before replacing the current rules. Always use the original rows
+  // so removing a filter or undoing an alias restores the previous entries.
+  if (activeSource) {
+    const chart = !activeImported && !rules ? datedTimeline(activeSource) : prepareImport(activeSource, next);
+    showTimeline(chart, activeImported, position);
+    const warning = chartWarning(chart);
+    if (warning) notify(warning, true);
+  }
+  library = next;
+  customRules = rules;
+  try {
+    if (rules) localStorage.setItem(rulesKey, JSON.stringify(rules));
+    else localStorage.removeItem(rulesKey);
+    describeRules(rules ? "Artist rules imported." : "Built-in rules restored.");
+  } catch {
+    describeRules("Rules applied in this tab. The browser couldn't save this change.", true);
+  }
+}
+
+$("#rules").addEventListener("click", () => {
+  const resume = playing;
+  if (weeks) seek(scrub?.target ?? position);
+  describeRules();
+  rulesDialog.showModal();
+  if (resume) rulesDialog.addEventListener("close", toggle, {once: true});
+});
+$("#rules-done").addEventListener("click", () => rulesDialog.close());
+$("#import-rules").addEventListener("click", () => $("#rules-file").click());
+$("#rules-file").addEventListener("change", async event => {
+  const [file] = event.target.files;
+  event.target.value = "";
+  if (!file) return;
+  $("#import-rules").disabled = $("#reset-rules").disabled = true;
+  try {
+    const text = new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer());
+    if (rulesDialog.open) applyRules(parseArtistRules(text));
+  } catch (error) {
+    describeRules(error.message, true);
+  } finally {
+    $("#import-rules").disabled = false;
+  }
+});
+$("#reset-rules").addEventListener("click", () => applyRules(null));
+
 function openPlayer() {
   let saved, warning;
+  try {
+    const stored = localStorage.getItem(rulesKey);
+    if (stored) {
+      customRules = parseArtistRules(stored);
+      library = withArtistRules(baseLibrary, customRules);
+    }
+  } catch { warning = "Couldn't load the saved artist rules. Using built-in rules." }
   try { saved = readImport(localStorage.getItem(storageKey), library) }
   catch { warning = "This browser couldn't load the saved chart. You can import the CSVs again." }
-  if (saved) showTimeline(saved);
-  else if (embedded.weeks.length) showTimeline(embedded, false);
-  else {
+  if (saved || embedded.weeks.length) {
+    const chart = saved ?? (customRules ? prepareImport(embedded, library) : datedTimeline(embedded));
+    showTimeline(chart, !!saved);
+    warning ??= chartWarning(chart);
+  } else {
     $("#welcome").hidden = false;
     $("#welcome").append(notice);
   }

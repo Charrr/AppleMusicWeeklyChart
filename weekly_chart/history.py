@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zlib import crc32
 
-from .charts import SONG_HEADER, first_artist_key
+from .charts import SONG_HEADER, first_artist_key, ignored_artist
 from .exports import read_removed_duplicates
 
 
@@ -40,10 +40,13 @@ def read_top_ten(path, originals):
 
     # Keep CSV order, including ties. Don't combine two versions charting together.
     songs = []
-    for rank, row in enumerate(records[:10], 1):
+    for row in records:
+        rank = len(songs) + 1
         try:
             pid, _, minutes, credit = row
             artist, title = credit.split(" - ", 1)
+            if ignored_artist(artist):
+                continue
             minutes = float(minutes)
             if not math.isfinite(minutes) or minutes < 0:
                 raise ValueError
@@ -53,6 +56,8 @@ def read_top_ten(path, originals):
         if original and original not in ids:
             pid = original
         songs.append(dict(id=pid, rank=rank, title=title, artist=artist, minutes=minutes))
+        if len(songs) == 10:
+            break
     if len({s["id"] for s in songs}) != len(songs):
         raise ValueError(f"{path}: ambiguous track replacement")
     return songs

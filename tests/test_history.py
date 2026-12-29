@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import ChartVideo
+from weekly_chart.artist_rules import load_artist_rules
 from weekly_chart.charts import SONG_HEADER, first_artist_key, write_csv
 from weekly_chart.history import artist_color, build_timeline
 
@@ -150,8 +151,16 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(timeline["weeks"], [])
         self.assertEqual(timeline["leadArtists"], {})
         self.assertEqual(timeline["csvRules"]["originals"], {})
+        rules = load_artist_rules()
+        self.assertEqual(timeline["csvRules"]["ignore"], rules["ARTISTS_TO_IGNORE"])
+        self.assertEqual(timeline["csvRules"]["aliases"], rules["ARTIST_ALIASES"])
+        self.assertEqual(timeline["csvRules"]["groups"], rules["GROUP_NAMES"])
+        self.assertNotIn("__ARTIST_RULES__", page)
+        self.assertIn("Import Artist Rules", page)
         self.assertNotIn("artwork", timeline)
         self.assertNotIn("Original chart", page)
+        self.assertNotIn("__ARTIST_PHOTOS__", page)
+        self.assertIn("function createArtistPhotos()", page)
         self.assertIn("Import CSVs", page)
 
     @patch("ChartVideo.load_artwork", return_value={"a": "shared", "b": "shared"})
