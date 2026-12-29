@@ -76,13 +76,23 @@ Drag the slider to move smoothly in either direction. Release it anywhere betwee
 
 The player and video use the same color for all songs by the first credited artist, including collaborations. Colors stay consistent across date ranges. Each track keeps its own line, and the label shows the full artist credit.
 
-Open **…** (More options) beside the timeline for **Import CSVs**, **Artist colors** and **Artist rules**. Use the up and down arrow keys to navigate, Enter to select, or Escape to close the menu.
+Open **…** (More options) beside the timeline for **Import CSVs**, **Artist colors** and **Artist rules**. Song charts also offer **Import covers**. Use the up and down arrow keys to navigate, Enter to select, or Escape to close the menu.
 
 Choose **Artist colors** or click a rank badge to edit that artist directly. The menu lists this week's lead artists first, followed by the other artists in the chart. Drag around the wheel to change hue, move toward the center for less saturation, and adjust brightness below. You can also enter a six-digit hex color. **Reset color** restores the selected artist's original color. **Done** closes the menu and resumes playback if it was running.
 
-The player saves changes in browser storage when available. Browsers can store preferences separately for each local HTML file. These edits affect playback only and leave CSVs and video exports unchanged.
+### Save and restore artist colors
+
+The player reads existing browser color preferences and saves each edit immediately. The private hosted player also syncs artist names and their custom colors to a separate `artist-colors.json` for each signed-in user. The message below the wheel shows the save status. Offline changes retry on reconnect or the next visit. These preferences affect playback only.
+
+Standalone HTML files keep colors in the browser. Browsers can separate local files, profiles and websites. To move colors between them, reopen the player where you edited the colors and choose **… → Artist colors → Download colors**. In the other player, choose **Import colors** and select that file. Importing updates only the artists in the file. The backup includes previously customized artists even when they are absent from the current chart.
+
+### Album covers for song charts
 
 On macOS, the exporter uses Swift to read album covers from your local Music library. It checks the track ID and known replacement IDs first. If those are missing, it uses an exact title and artist match only when a single library track matches. The HTML embeds each distinct thumbnail once, so covers work offline. Missing covers get a music note. If no artwork is available, the chart uses its original layout. Add `--no-artwork` to skip the lookup entirely.
+
+To include your own covers in the reusable player or refresh them after new tracks chart, put the dated song CSVs under `WorkingFolder` and run `python3 ChartVideo.py --site --with-covers`. This builds `WorkingFolder/Visualization/index.html` and `WorkingFolder/Visualization/song-covers.json`. Both include small JPEGs for songs in your Top 10s and a lookup table keyed by hashed track IDs. The cover file contains no artist names, song titles, dates, minutes or ranks. Keep these personalized files private.
+
+The private player matches the bundled covers automatically, including when reopening a saved import. For new songs, choose **… → Import covers** and select the refreshed `song-covers.json`. This updates thumbnails without replacing your charts. The imported cover file stays in this browser. A plain `--site` build still omits personal artwork.
 
 ### Import artist rules in the browser
 
@@ -104,7 +114,7 @@ Keep the exported filenames, such as `SongChart_2026.01.30_2026.01.02.csv`. The 
 
 The browser processes the files locally. It saves the ranked entries from only the latest selection for that page, including rows below the Top 10, so changing rules can promote previously hidden entries. Dated players and older browser saves may contain only the Top 10. Import the original CSVs once to make all rows available. Dated players can reuse covers already embedded for matching track IDs.
 
-Reopening the player in the same browser profile restores the selection while site storage is available. Artist rules and color preferences are saved separately. Clearing site data removes these settings and the saved selection. Imports leave the HTML and CSV files unchanged.
+Reopening the player in the same browser profile restores the selection while site storage is available. Clearing site data removes the local selection, imported cover file, artist rules and local color preferences. Colors synced to the private site can load again after sign-in. Imports leave the HTML and CSV files unchanged.
 
 ### Artist charts and photos
 
@@ -149,6 +159,6 @@ For tracks longer than 31 seconds, the playback tool plays just over 30 seconds 
 
 The top-level Python scripts are command-line entry points. [weekly_chart/exports.py](weekly_chart/exports.py) reads snapshots and computes play-count changes. [weekly_chart/music.py](weekly_chart/music.py) runs AppleScripts. The query and playback tools run their sources from [applescript/](applescript/) directly.
 
-Run `python3 -m unittest` for offline tests with temporary CSVs and simulated Music responses. Run `node --test tests/test_csv_import.js` to test the browser importer. After editing the exporter, rebuild its Script Editor file with `osacompile -o PlayCountExporter.scpt applescript/PlayCountExporter.applescript`.
+Run `python3 -m unittest` for offline tests with temporary CSVs and simulated Music responses. Run `node --test tests/*.js` to test imports, artwork matching and color storage. After editing the exporter, rebuild its Script Editor file with `osacompile -o PlayCountExporter.scpt applescript/PlayCountExporter.applescript`.
 
 Keep the root `.scpt` helpers beside the scripts. `_archived/` contains older implementations. Git ignores `WorkingFolder/` and new files in `_backup/`. Existing committed backup charts remain in Git.

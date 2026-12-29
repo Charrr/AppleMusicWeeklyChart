@@ -528,7 +528,12 @@ dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-w
 #hex[aria-invalid="true"] { outline: 2px solid var(--accent) }
 #reset-color { display: flex; align-items: center; gap: 8px }
 #reset-color::before { width: 14px; height: 14px; background: var(--original) }
-#storage-warning { font-size: 13px; color: var(--muted); margin: 12px 0 0 }
+.color-files { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 10px }
+#export-colors { font-size: 14px; color: var(--ink); text-underline-offset: 3px }
+#import-colors { margin-right: -10px }
+#color-status, #color-result { font-size: 14px; color: var(--muted); margin: 5px 0 0; line-height: 1.4 }
+#color-status.error { color: #ff92a4 }
+#color-result:empty { display: none }
 @media (max-width: 840px) {
   #brand, .date span { display: none }
   #notice { max-width: 100% }
@@ -707,10 +712,17 @@ dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-w
           </svg>
           Artist colors
         </button>
+        <button id="import-covers" role="menuitem" tabindex="-1" title="Load a song-covers.json file exported by ChartVideo.py">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1"/>
+          </svg>
+          Import covers
+        </button>
       </div>
     </div>
   </footer>
 </main>
+<input id="covers-file" type="file" accept=".json,application/json" hidden>
 <dialog id="rules-dialog" aria-labelledby="rules-title">
   <div class="menu-row">
     <h2 id="rules-title">Artist rules</h2>
@@ -754,13 +766,21 @@ dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-w
     </div>
     <button id="reset-color">Reset color</button>
   </div>
-  <p id="storage-warning" hidden>Browser storage is unavailable. Changes last until you reload this page.</p>
+  <div class="menu-row color-files">
+    <a id="export-colors" download="artist-colors.json" href="#">Download colors</a>
+    <button id="import-colors">Import colors</button>
+    <input id="colors-file" type="file" accept=".json,application/json" hidden>
+  </div>
+  <p id="color-status" role="status"></p>
+  <p id="color-result" role="status"></p>
 </dialog>
 <script id="data" type="application/json">__TIMELINE__</script>
+<script>__COLOR_STORE__</script>
 <script>__ARTIST_COLORS__</script>
 <script>__ARTIST_RULES__</script>
 <script>__CSV_IMPORT__</script>
 <script>__ARTIST_PHOTOS__</script>
+<script>__SONG_COVERS__</script>
 <script>
 "use strict";
 const $ = selector => document.querySelector(selector);
@@ -779,12 +799,7 @@ photos.addEventListener("change", () => {
   try { localStorage.setItem(photoKey, photos.checked ? "on" : "off") } catch {}
   if (artistsOnly) updatePortraits();
 });
-// Warm the browser's image cache before scrolling through the timeline.
-const covers = (embedded.artwork || []).map(jpeg => {
-  const image = new Image();
-  image.src = "data:image/jpeg;base64," + jpeg;
-  return image;
-});
+const covers = createSongCovers(embedded.songCovers, embedded.artwork || []);
 let weeks, leadArtists, first, last, count, byId, ticks, unit, artistsOnly, plays;
 const range = $("#week");
 const play = $("#play");
@@ -846,6 +861,32 @@ function updatePortraits() {
   }
 }
 
+function refreshCovers() {
+  if (!weeks || artistsOnly || !covers.available) return;
+  $(".chart").classList.add("with-artwork");
+  for (const row of rows) {
+    const song = displayed.get(row);
+    if (song) covers.show(row.querySelector(".cover img"), song);
+  }
+}
+
+$("#import-covers").addEventListener("click", () => $("#covers-file").click());
+$("#covers-file").addEventListener("change", async event => {
+  const [file] = event.target.files;
+  event.target.value = "";
+  if (!file) return;
+  let catalog;
+  try { catalog = parseCoverCatalog(await file.text()) }
+  catch { return notify("Choose a song-covers.json file exported by ChartVideo.py.", true) }
+  try {
+    await covers.import(catalog);
+    notify("Loaded " + catalog.images.length + " album covers.");
+  } catch {
+    notify("Covers loaded in this tab. The browser couldn't save them.", true);
+  }
+  refreshCovers();
+});
+
 function labelSong(row, song) {
   const previous = displayed.get(row);
   if (previous === song) return;
@@ -859,10 +900,8 @@ function labelSong(row, song) {
   const [tile, details] = credit.children;
   if (artistsOnly) {
     showPortrait(tile, artist);
-  } else if (previous?.cover !== song.cover) {
-    const cover = covers[song.cover];
-    if (cover) tile.firstChild.src = cover.src;
-    else tile.firstChild.removeAttribute("src");
+  } else if (!previous || previous.id !== song.id || previous.cover !== song.cover) {
+    covers.show(tile.firstChild, song);
   }
   details.firstChild.textContent = title;
   details.lastChild.textContent = artistsOnly ? "" : artist;
@@ -1077,7 +1116,9 @@ function showTimeline(data, imported = true, start) {
   document.title = data.title + " · " + (imported ? "Chart Player" : $("#brand").textContent);
   $(".date .caption").textContent = data.windowWeeks === 1 ? "Week ending" : "Period ending";
   $(".chart").classList.toggle("artist-chart", artistsOnly);
-  $(".chart").classList.toggle("with-artwork", artistsOnly || covers.length > 0);
+  $("#import-covers").hidden = artistsOnly;
+  $("#import-covers").disabled = artistsOnly;
+  $(".chart").classList.toggle("with-artwork", artistsOnly || covers.available);
   $("#credit-label").textContent = artistsOnly ? "Artist" : "Song / Artist";
   $("#metric").textContent = plays ? "Plays" : "Minutes";
   $("#metric").dataset.short = plays ? "Plays" : "Min";
@@ -1475,6 +1516,7 @@ function openPlayer() {
   if (warning) notify(warning, true);
 }
 openPlayer();
+covers.restore().then(refreshCovers).catch(() => {}); // Private browsing may disable IndexedDB.
 </script>
 </body>
 </html>

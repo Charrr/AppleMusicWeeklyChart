@@ -33,10 +33,20 @@ function createColorMenu(repaint) {
   const hex = $("#hex");
   const brightness = $("#brightness");
   const artists = new Map();
-  const prefix = "appleMusicWeeklyChart.artistColor.";
-  const valid = value => /^[0-9a-f]{6}$/i.test(value);
-
-  const preferences = new Map();
+  const endpoint = $('meta[name="color-sync"]')?.content;
+  let storage;
+  try { storage = window.localStorage } catch {}
+  const preferences = createColorStore(storage, endpoint, refreshColors, (message, error) => {
+    $("#color-status").textContent = message;
+    $("#color-status").classList.toggle("error", !!error);
+  });
+  window.addEventListener("storage", preferences.onStorage);
+  if (endpoint) {
+    preferences.flush();
+    window.addEventListener("online", preferences.flush);
+    window.addEventListener("pagehide", preferences.flush);
+    dialog.addEventListener("close", preferences.flush);
+  }
   let selected, hsv, sorted, leads;
   function apply(artist, color) {
     artist.color = color;
@@ -56,12 +66,16 @@ function createColorMenu(repaint) {
     }
     $("#options").disabled = !artists.size;
     sorted = [...artists.values()].sort((a, b) => a.name.localeCompare(b.name));
-    for (const artist of sorted) {
-      let saved = preferences.get(artist.key);
-      try { saved ??= localStorage.getItem(prefix + artist.key) }
-      catch { $("#storage-warning").hidden = false }
-      apply(artist, valid(saved) ? saved.toUpperCase() : artist.original);
-    }
+    applyPreferences();
+  }
+  function applyPreferences() {
+    for (const artist of sorted) apply(artist, preferences.colors.get(artistKey(artist.key)) ?? artist.original);
+  }
+  function refreshColors() {
+    if (!sorted) return;
+    applyPreferences();
+    if (selected) chooseArtist();
+    repaint();
   }
 
   function updateControls() {
@@ -91,27 +105,30 @@ function createColorMenu(repaint) {
     const color = toHex(hsv);
     if (selected.color !== color) {
       apply(selected, color);
-      preferences.set(selected.key, color);
+      preferences.save([[artistKey(selected.key), color === selected.original ? null : color]]);
       repaint();
-      try {
-        if (color === selected.original) localStorage.removeItem(prefix + selected.key);
-        else localStorage.setItem(prefix + selected.key, color);
-      } catch {
-        $("#storage-warning").hidden = false;
-      }
     }
     updateControls();
   }
 
-  window.addEventListener("storage", event => {
-    if (!event.key?.startsWith(prefix)) return;
-    const key = event.key.slice(prefix.length);
-    preferences.delete(key);
-    const artist = artists.get(key);
-    if (!artist) return;
-    apply(artist, valid(event.newValue) ? event.newValue.toUpperCase() : artist.original);
-    if (artist === selected) chooseArtist();
-    repaint();
+  $("#export-colors").addEventListener("click", event => {
+    event.currentTarget.href = "data:application/json;charset=utf-8," +
+      encodeURIComponent(exportArtistColors(preferences.colors));
+  });
+  $("#import-colors").addEventListener("click", () => $("#colors-file").click());
+  $("#colors-file").addEventListener("change", async event => {
+    const [file] = event.target.files;
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const imported = parseArtistColors(await file.text());
+      if (!imported.size) throw new Error();
+      preferences.save(imported);
+      refreshColors();
+      $("#color-result").textContent = "Imported " + imported.size + " artist color" + (imported.size === 1 ? "." : "s.");
+    } catch {
+      $("#color-result").textContent = "Choose an artist-colors.json backup with six-digit hex colors.";
+    }
   });
 
   function pick(event) {
@@ -147,7 +164,7 @@ function createColorMenu(repaint) {
   hex.addEventListener("focus", () => hex.select());
   hex.addEventListener("input", () => {
     const value = hex.value.trim().replace(/^#/, "");
-    if (!valid(value)) return hex.setAttribute("aria-invalid", "true");
+    if (!validColor(value)) return hex.setAttribute("aria-invalid", "true");
     hsv = toHSV(value);
     changeColor();
   });
@@ -181,6 +198,7 @@ function createColorMenu(repaint) {
   return {
     setData,
     open(week, song) {
+      $("#color-result").textContent = "";
       const current = new Set(week.songs.map(s => leads[s.artist].key));
       select.replaceChildren();
       group("Current chart", [...current].map(key => artists.get(key)));

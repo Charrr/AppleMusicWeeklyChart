@@ -1,0 +1,147 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const {readFileSync} = require("node:fs");
+const {join} = require("node:path");
+const {test} = require("node:test");
+const vm = require("node:vm");
+const {webcrypto} = require("node:crypto");
+
+function player(fetch) {
+  const context = vm.createContext({fetch, TextEncoder, crypto: webcrypto, setTimeout, clearTimeout});
+  for (const script of ["artist-rules", "color-store", "song-covers"]) {
+    vm.runInContext(readFileSync(join(__dirname, "../visualization", script + ".js"), "utf8"), context);
+  }
+  return context;
+}
+
+function localStorage() {
+  const values = new Map();
+  return {
+    get length() { return values.size },
+    key: index => [...values.keys()][index],
+    setItem: (key, value) => values.set(key, value),
+    getItem: key => values.get(key) ?? null,
+    removeItem: key => values.delete(key)
+  };
+}
+
+const ignore = () => {};
+const prefix = "appleMusicWeeklyChart.artistColor.";
+
+test("restores legacy overrides, including absent artists, and round trips a color file", () => {
+  const p = player();
+  const storage = localStorage();
+  storage.setItem(prefix + "bjo\u0308rk", "aa11bb");
+  storage.setItem(prefix + "unseen", "FF0000");
+  storage.setItem("other", "123456");
+  const original = p.createColorStore(storage, null, ignore, ignore);
+  assert.equal(original.colors.get("björk"), "AA11BB");
+  original.save([["new artist", "442288"]]);
+  const reopened = p.createColorStore(storage, null, ignore, ignore);
+  const backup = p.exportArtistColors(reopened.colors);
+  assert.deepEqual(Object.fromEntries(p.parseArtistColors(backup)),
+    {"björk": "AA11BB", "new artist": "442288", "unseen": "FF0000"});
+  for (const data of [{}, {ARTIST_COLORS: ["#ff0000"]}, {ARTIST_COLORS: {x: 112233}},
+    {ARTIST_COLORS: {x: "#ABCDEF", " X ": "0099AA"}}, {ARTIST_COLORS: {x: "#ABC"}}]) {
+    assert.throws(() => p.parseArtistColors(JSON.stringify(data)));
+  }
+});
+
+async function privateSite() {
+  const {createChartWorker} = await import("../visualization/site-worker.mjs");
+  const site = createChartWorker("<head></head>");
+  const files = new Map();
+  const BUCKET = {
+    async get(key) {
+      const file = files.get(key);
+      return file && {etag: file.etag, json: async () => JSON.parse(file.text)};
+    },
+    async put(key, text, {onlyIf}) {
+      const current = files.get(key);
+      if (current && current.etag !== onlyIf.etagMatches) return null;
+      const etag = (current?.etag || 0) + 1;
+      files.set(key, {etag, text});
+      return {etag};
+    }
+  };
+  return (user, headers = {}) => (path, init = {}) => {
+    const request = new Request("https://player.test" + path, {...init,
+      headers: {...init.headers, ...(user && {"oai-authenticated-user-id": user}), ...headers}});
+    return site.fetch(request, {BUCKET});
+  };
+}
+
+const endpoint = "/api/artist-colors";
+const post = (changes, saved = {}) => ({method: "POST", headers: {"Content-Type": "application/json"},
+  body: JSON.stringify({saved, changes})});
+
+test("private sync separates users, accepts only colors and merges concurrent writes", async () => {
+  const site = await privateSite();
+  const user = site("first");
+  assert.match(await (await user("/")).text(), /meta name="color-sync"/);
+  assert.equal((await site(null)(endpoint, post({}))).status, 401);
+  assert.equal((await site("first", {"sec-fetch-site":"cross-site"})(endpoint, post({}))).status, 403);
+  assert.equal((await user(endpoint, post({a:"invalid"}))).status, 400);
+  await Promise.all([user(endpoint, post({a:"112233"})), user(endpoint, post({b:"AA2233"}))]);
+  assert.deepEqual(await (await user(endpoint, post({}))).json(), {a:"112233", b:"AA2233"});
+  assert.deepEqual(await (await site("second")(endpoint, post({}))).json(), {});
+});
+
+test("recovers a queued offline change, restores on a clean browser and remembers resets", async () => {
+  const site = await privateSite();
+  const storage = localStorage();
+  storage.setItem(prefix + "legacy", "DEEDEE");
+  const offline = player(async () => { throw Error("offline") });
+  const first = offline.createColorStore(storage, endpoint, ignore, ignore);
+  first.save([["a", "112233"]]);
+  await first.flush();
+  const online = player(site("user"));
+  const reopen = s => online.createColorStore(s, endpoint, ignore, ignore);
+  await reopen(storage).flush();
+  const fresh = reopen(localStorage());
+  await fresh.flush();
+  assert.deepEqual(Object.fromEntries(fresh.colors), {a:"112233", legacy:"DEEDEE"});
+  fresh.save([["a", null]]);
+  await fresh.flush();
+  const older = reopen(storage);
+  await older.flush();
+  assert.deepEqual(Object.fromEntries(older.colors), {legacy:"DEEDEE"});
+});
+
+test("a late sync response cannot overwrite a more recent color edit", async () => {
+  let reply;
+  const p = player(() => new Promise(resolve => { reply = resolve }));
+  const store = p.createColorStore(localStorage(), endpoint, ignore, ignore);
+  const loading = store.flush();
+  store.save([["a","FFFFFF"]]);
+  reply(Response.json({a:"000000"}));
+  await loading;
+  assert.equal(store.colors.get("a"), "FFFFFF");
+  const saving = store.flush();
+  reply(Response.json({a:"FFFFFF"}));
+  await saving;
+});
+
+test("song artwork matches opaque IDs, covers at index zero and reused rows", async () => {
+  const p = player();
+  const key = await p.coverKey("abc");
+  assert.equal(key, await p.coverKey("ABC"));
+  const catalog = p.parseCoverCatalog(JSON.stringify({byId: {[key]: 0}, images: ["/9j/AAAA"]}));
+  const covers = p.createSongCovers(catalog, ["embedded"]);
+  let loaded;
+  const done = new Promise(resolve => { loaded = resolve });
+  const image = {
+    removeAttribute() { this.value = null },
+    set src(value) { this.value = value; loaded(value) },
+    get src() { return this.value }
+  };
+  covers.show(image, {id: "abc"});
+  assert.equal(await done, "data:image/jpeg;base64,/9j/AAAA");
+  covers.show(image, {id: "abc"});
+  covers.show(image, {id: "def", cover: 0});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(image.src, "data:image/jpeg;base64,embedded");
+  assert.throws(() => p.parseCoverCatalog(JSON.stringify({byId: {[key]: 0}, images: ["https://example.com"]})));
+  assert.throws(() => p.parseCoverCatalog(JSON.stringify({byId: {[key]: 1}, images: ["/9j/AAAA"]})));
+});

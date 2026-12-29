@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import unittest
@@ -162,6 +163,29 @@ class HistoryTests(unittest.TestCase):
         self.assertNotIn("__ARTIST_PHOTOS__", page)
         self.assertIn("function createArtistPhotos()", page)
         self.assertIn("Import CSVs", page)
+
+    @patch("ChartVideo.load_artwork", return_value={"a": "shared", "c": "shared"})
+    def test_site_cover_catalog_matches_replacements_without_exporting_history(self, lookup):
+        self.chart(0, "ac")
+        self.chart(1, "bc")
+        write_csv(self.directory / "AllExports" / "removed-duplicates.csv", [("a", "b")], ["Old ID", "New ID"])
+        with patch.object(ChartVideo, "WORKING", self.directory), redirect_stdout(io.StringIO()):
+            ChartVideo.main(["--site", "--with-covers"])
+        lookup.assert_called_once()
+        directory = self.directory / "Visualization"
+        catalog = json.loads((directory / "song-covers.json").read_text())
+        self.assertEqual(catalog["images"], ["shared"])
+        self.assertEqual(catalog["byId"], {hashlib.sha256(pid.encode()).hexdigest(): 0 for pid in "ABC"})
+        page = (directory / "index.html").read_text()
+        player = json.loads(page.split('application/json">')[1].split("</script>")[0])
+        self.assertEqual(player["weeks"], [])
+        self.assertEqual(player["csvRules"]["originals"], {})
+        self.assertEqual(player["songCovers"], catalog)
+        self.assertNotIn("A, B & C", page)
+        self.assertNotIn("__COLOR_STORE__", page)
+        self.assertNotIn("__SONG_COVERS__", page)
+        self.assertIn("Download colors", page)
+        self.assertIn("Import covers", page)
 
     @patch("ChartVideo.load_artwork", return_value={"a": "shared", "b": "shared"})
     def test_four_week_player_fills_only_missing_dates_and_keeps_weekly_output(self, lookup):
