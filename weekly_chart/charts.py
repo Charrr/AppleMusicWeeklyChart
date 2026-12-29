@@ -30,15 +30,19 @@ GROUP_NAMES = (
 _NAMES = "|".join(map(re.escape, GROUP_NAMES))
 _CREDIT = re.compile(rf"(?:^|, | & )({_NAMES}|.+?)(?=, | & |$)")
 _LEAD_CREDIT = re.compile(rf"({_NAMES}|.+?)(?=,| (?:&|feat\.?|ft\.?|featuring) |$)", re.IGNORECASE)
-_ALIAS_KEYS = {name.casefold(): alias.casefold() for name, alias in ARTIST_ALIASES.items()}
+_ALIAS_NAMES = {name.casefold(): alias for name, alias in ARTIST_ALIASES.items()}
 
 
-def first_artist_key(credit):
+def first_artist_name(credit):
     """Match the first billing, preserving known names like Tyler, The Creator."""
     credit = unicodedata.normalize("NFC", " ".join(credit.split()))
     match = _LEAD_CREDIT.match(credit)
-    name = (match.group(1) if match else credit).casefold()
-    return _ALIAS_KEYS.get(name, name)
+    name = match.group(1) if match else credit
+    return _ALIAS_NAMES.get(name.casefold(), name)
+
+
+def first_artist_key(credit):
+    return first_artist_name(credit).casefold()
 
 
 @dataclass(frozen=True)

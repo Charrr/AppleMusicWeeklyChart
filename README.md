@@ -62,6 +62,10 @@ Drag the slider to move smoothly in either direction. Release it anywhere betwee
 
 The player and video use the same color for all songs by the first credited artist, including collaborations. Colors stay consistent across date ranges. Each track keeps its own line, and the label shows the full artist credit.
 
+Choose **Artist colors** beside the timeline or click a rank badge to edit that artist directly. The menu lists this week's lead artists first, followed by the other artists in the chart. Drag around the wheel to change hue, move toward the center for less saturation, and adjust brightness below. You can also enter a six-digit hex color. **Reset color** restores the selected artist's original color. **Done** closes the menu and resumes playback if it was running.
+
+The player saves changes in browser storage when available. Browsers can store preferences separately for each local HTML file. These edits affect playback only and leave CSVs and video exports unchanged.
+
 On macOS, the exporter uses Swift to read album covers from your local Music library. It checks the track ID and known replacement IDs first. If those are missing, it uses an exact title and artist match only when a single library track matches. The HTML embeds each distinct thumbnail once, so covers work offline. Missing covers get a music note. If no artwork is available, the chart uses its original layout. Add `--no-artwork` to skip the lookup entirely.
 
 ### Four-week Top 10

@@ -112,6 +112,26 @@ class HistoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "28-day interval"):
             build_timeline(self.directory, window_weeks=4)
 
+    def test_player_groups_full_credits_by_lead_artist_for_the_color_menu(self):
+        credits = [
+            "ROSALÍA", "rosali\u0301a feat. Guest", "Tyler, The Creator, A & B",
+            "May Jailer", "Lana Del Rey", "B & ROSALÍA", "Artist </script>",
+        ]
+        rows = [(str(i), 3, 10, f"{artist} - Track") for i, artist in enumerate(credits)]
+        write_csv(self.chart(0, "a"), rows, SONG_HEADER)
+        player = self.directory / "chart.html"
+        ChartVideo.write_player(build_timeline(self.directory), player)
+        page = player.read_text(encoding="utf-8")
+        self.assertNotIn("__ARTIST_COLORS__", page)
+        self.assertNotIn("Artist </script>", page)
+        data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
+        leads = json.loads(data)["leadArtists"]
+        self.assertEqual(leads[credits[0]]["key"], leads[credits[1]]["key"])
+        self.assertEqual(leads[credits[2]]["name"], "Tyler, The Creator")
+        self.assertEqual(leads[credits[3]], leads[credits[4]])
+        self.assertEqual(leads[credits[5]], {"name": "B", "key": "b"})
+        self.assertEqual(leads[credits[6]]["name"], credits[6])
+
     @patch("ChartVideo.load_artwork", return_value={"a": "shared", "b": "shared"})
     def test_four_week_player_fills_only_missing_dates_and_keeps_weekly_output(self, lookup):
         archive = self.directory / "4️⃣四周榜"

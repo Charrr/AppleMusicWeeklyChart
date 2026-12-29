@@ -9,6 +9,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
+from weekly_chart.charts import first_artist_key, first_artist_name
 from weekly_chart.exports import read_removed_duplicates
 from weekly_chart.history import build_timeline, chart_date
 from weekly_chart.rolling import FOLDERS
@@ -58,11 +59,17 @@ def add_artwork(timeline, duplicates):
 
 def write_player(timeline, output):
     """Make a standalone page that can be opened locally, including offline."""
-    template = (ROOT / "visualization" / "player.html").read_text(encoding="utf-8")
+    sources = ROOT / "visualization"
+    template = (sources / "player.html").read_text(encoding="utf-8")
+    template = template.replace("__ARTIST_COLORS__", (sources / "artist-colors.js").read_text(encoding="utf-8"))
     template = template.replace("__CHART_TITLE__", timeline["title"])
     template = template.replace("__ENDING__", "Week ending" if timeline["windowWeeks"] == 1 else "Period ending")
+    # Use the same lead-artist rules for the menu and the default colors.
+    credits = dict.fromkeys(song["artist"] for week in timeline["weeks"] for song in week["songs"])
+    leads = {name: dict(key=first_artist_key(name), name=first_artist_name(name)) for name in credits}
     # Even inside a JSON script block, a song title could close the element.
-    payload = json.dumps(timeline, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    data = dict(timeline, leadArtists=leads)
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(template.replace("__TIMELINE__", payload), encoding="utf-8")
 

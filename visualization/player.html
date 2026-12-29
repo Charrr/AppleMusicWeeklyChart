@@ -112,7 +112,7 @@ ol {
   place-items: center;
   height: var(--badge);
   border-radius: 50%;
-  color: rgb(11 11 19 / var(--number-opacity, 1));
+  color: rgb(var(--rank-ink, 11 11 19) / var(--number-opacity, 1));
   transform: scale(calc(0.45 + 0.55 * var(--number-opacity, 1)));
   font-weight: 820;
   background-color: var(--color);
@@ -150,27 +150,31 @@ ol {
 footer { margin-top: clamp(15px, 3.5svh, 44px); gap: clamp(16px, 2.2vw, 48px) }
 .transport { gap: 3px }
 button {
+  font: inherit;
   background: none;
   color: var(--ink);
   padding: 0;
   cursor: pointer;
+  border: none;
+}
+.transport button {
   width: clamp(36px, 3.1vw, 58px);
   aspect-ratio: 1;
-  border: none;
   border-radius: 50%;
   display: grid;
   place-items: center;
 }
-button svg { width: 50%; fill: currentColor }
-button:hover { background-color: #ffffff12 }
+.transport svg { width: 50%; fill: currentColor }
+.transport button:hover, #options:hover, dialog button:hover { background-color: #ffffff12 }
+button.rank:hover { outline: 2px solid var(--color); outline-offset: 2px }
 button:disabled { opacity: 0.32; cursor: default; background: none }
 #play { background: var(--accent); color: white; width: clamp(42px, 3.5vw, 64px) }
 #play:hover { background: #ff6b85 }
-button:focus-visible, input:focus-visible { outline: 2px solid white; outline-offset: 3px }
+button:focus-visible, input:focus-visible, select:focus-visible, #wheel:focus-visible { outline: 2px solid white; outline-offset: 3px }
 label { white-space: nowrap; font-variant-numeric: tabular-nums }
 #number { color: var(--ink); font-size: 1.25em }
 .timeline { position: relative; flex: 1; min-width: 0; --knob: 18px }
-input {
+#week {
   display: block;
   margin: 0;
   width: 100%;
@@ -182,7 +186,7 @@ input {
   position: relative;
   touch-action: pan-y;
 }
-input::-webkit-slider-thumb {
+#week::-webkit-slider-thumb {
   appearance: none;
   height: var(--knob);
   width: var(--knob);
@@ -190,7 +194,7 @@ input::-webkit-slider-thumb {
   border-radius: 50%;
   box-shadow: 0 0 0 4px #ff526f25;
 }
-input::-moz-range-thumb {
+#week::-moz-range-thumb {
   height: var(--knob);
   width: var(--knob);
   background: var(--accent);
@@ -230,6 +234,120 @@ input::-moz-range-thumb {
   pointer-events: none;
   transform: translateX(-50%);
 }
+#options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  height: clamp(38px, 3.2vw, 52px);
+  border-radius: 100px;
+  background-color: #ffffff0a;
+  border: 1px solid #ffffff24;
+  font-size: clamp(13px, 1.05vw, 18px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+#options svg { width: 1.4em }
+#colors {
+  color: var(--ink);
+  background: #1b1b2a;
+  border: 1px solid #ffffff24;
+  border-radius: 22px;
+  width: min(348px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 20px 22px 22px;
+  margin: auto clamp(12px, 3.4vw, 70px) auto auto;
+  box-shadow: 0 12px 64px #0009;
+  font-size: 15px;
+}
+#colors::backdrop { background: #05050d38 }
+.menu-row { display: flex; justify-content: space-between; align-items: center; gap: 12px }
+#colors h2 { font-size: 21px; letter-spacing: -0.035em; margin: 0 }
+#colors button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-weight: 600 }
+#colors #done { color: #ff8296; margin-right: -10px }
+.choice, .hex-field {
+  display: flex;
+  align-items: center;
+  background: #10101b;
+  border: 1px solid #ffffff24;
+  border-radius: 11px;
+  position: relative;
+}
+.choice { margin-top: 13px }
+.choice::before, #reset-color::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px #ffffff38;
+}
+.choice::before { position: absolute; left: 13px; pointer-events: none }
+.choice svg { position: absolute; right: 12px; width: 18px; pointer-events: none }
+#artist, #hex {
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  border-radius: inherit;
+  height: 44px;
+}
+#artist { padding: 0 38px 0 42px; width: 100%; font-weight: 600; cursor: pointer; text-overflow: ellipsis }
+#artist option, #artist optgroup { background: #1b1b2a }
+#wheel {
+  width: min(212px, 38svh, 90%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, #fff, #fff0),
+    conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  position: relative;
+  margin: 26px auto;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+#picker {
+  background: var(--selected);
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px #fff, 0 1px 5px 3px #0009, inset 0 0 0 1px #0003;
+  pointer-events: none;
+}
+#colors label, #level { color: #d3d3e2; font-size: 13px; letter-spacing: normal; text-transform: none; font-weight: 550 }
+#level { font-variant-numeric: tabular-nums }
+#brightness {
+  display: block;
+  width: 100%;
+  margin: 0 0 10px;
+  height: 38px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  --ramp: linear-gradient(90deg, black, var(--bright));
+}
+#brightness::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--ramp) }
+#brightness::-moz-range-track { height: 10px; border-radius: 5px; background: var(--ramp) }
+#brightness::-webkit-slider-thumb {
+  appearance: none; background: var(--selected); width: 20px; height: 20px; margin-top: -5px;
+  border: 3px solid white; border-radius: 50%; box-shadow: 0 1px 6px #0006;
+}
+#brightness::-moz-range-thumb {
+  background: var(--selected); width: 14px; height: 14px;
+  border: 3px solid white; border-radius: 50%; box-shadow: 0 1px 6px #0006;
+}
+#hex { font: 15px ui-monospace, monospace; width: 7em; text-align: center }
+#hex[aria-invalid="true"] { outline: 2px solid var(--accent) }
+#reset-color { display: flex; align-items: center; gap: 8px }
+#reset-color::before { width: 14px; height: 14px; background: var(--original) }
+#storage-warning { font-size: 13px; color: var(--muted); margin: 12px 0 0 }
+@media (max-width: 900px) {
+  #options { height: 44px; width: 44px; justify-content: center; padding: 0 }
+  #options span { display: none }
+}
 @media (max-width: 840px) {
   .heading span, .date span { display: none }
   :root { --columns: var(--badge) minmax(0, 1fr) 52px 63px; --small: 10px }
@@ -254,12 +372,18 @@ input::-moz-range-thumb {
   h1 { font-size: clamp(17px, 5vw, 24px) }
   .date time { font-size: clamp(13px, 3.8vw, 20px) }
   footer { flex-wrap: wrap; justify-content: space-between; gap: 4px; padding-bottom: 15px }
-  .timeline { flex: 0 0 100%; --knob: 21px }
+  .timeline { flex: 0 0 100%; --knob: 21px; order: 1 }
   .transport { gap: 4px }
-  button, #play { width: 44px }
-  input { height: 44px }
+  .transport button, #play { width: 44px }
+  #week { height: 44px }
+  #colors { margin: auto; padding: 16px }
+  #artist, #hex { font-size: 16px }
   label { font-size: 13px }
   .move { font-size: 10px; letter-spacing: 0 }
+}
+@media (max-width: 350px) {
+  .transport { gap: 0 }
+  label[for="week"] { font-size: 12px; letter-spacing: 0.05em }
 }
 </style>
 </head>
@@ -300,13 +424,51 @@ input::-moz-range-thumb {
       <div class="ends" aria-hidden="true"><span></span><span></span></div>
       <div id="tip" hidden></div>
     </div>
+    <button id="options" aria-label="Artist colors" title="Artist colors" aria-haspopup="dialog" aria-controls="colors">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="7" r="6" fill="#ff7188"/>
+        <circle cx="7" cy="16" r="6" fill="#69e4be"/>
+        <circle cx="17" cy="16" r="6" fill="#9d8aff"/>
+      </svg>
+      <span>Artist colors</span>
+    </button>
   </footer>
 </main>
+<dialog id="colors" aria-labelledby="color-title">
+  <div class="menu-row">
+    <h2 id="color-title">Artist colors</h2>
+    <button id="done">Done</button>
+  </div>
+  <div class="choice">
+    <select id="artist" aria-label="Lead artist"></select>
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="M5 8l5 5 5-5"/>
+    </svg>
+  </div>
+  <div id="wheel" role="slider" tabindex="0" aria-label="Hue and saturation" aria-valuemin="0" aria-valuemax="359"
+       aria-description="Left and right change hue. Up and down change saturation. Hold Shift for larger steps."
+       title="Drag to choose a color. Left and right change hue. Up and down change saturation.">
+    <div id="picker"></div>
+  </div>
+  <div class="menu-row">
+    <label for="brightness">Brightness</label>
+    <output id="level" for="brightness"></output>
+  </div>
+  <input id="brightness" type="range" min="0" max="100" step="0.1">
+  <div class="menu-row">
+    <div class="hex-field">
+      <input id="hex" aria-label="Hex color" spellcheck="false" autocomplete="off" maxlength="7" placeholder="#FF526F">
+    </div>
+    <button id="reset-color">Reset color</button>
+  </div>
+  <p id="storage-warning" hidden>Browser storage is unavailable. Changes last until you reload this page.</p>
+</dialog>
 <script id="data" type="application/json">__TIMELINE__</script>
+<script>__ARTIST_COLORS__</script>
 <script>
 "use strict";
 const $ = selector => document.querySelector(selector);
-const {weeks, first, artwork = []} = JSON.parse($("#data").textContent);
+const {weeks, first, artwork = [], leadArtists} = JSON.parse($("#data").textContent);
 $(".chart").classList.toggle("with-artwork", artwork.length > 0);
 // Warm the browser's image cache before scrolling through the timeline.
 const covers = artwork.map(jpeg => {
@@ -337,7 +499,7 @@ const rows = Array.from({length: 20}, () => {
   const li = document.createElement("li");
   li.className = "song";
   li.hidden = true;
-  li.innerHTML = '<div class="rank"></div><div class="credit">' +
+  li.innerHTML = '<button class="rank" aria-haspopup="dialog"></button><div class="credit">' +
     '<div class="cover" aria-hidden="true"><img alt="" draggable="false"></div>' +
     '<div class="details"><b></b><span></span></div></div>' +
     '<span class="move"></span><span class="minutes"></span>';
@@ -356,10 +518,12 @@ function labelSong(row, song) {
   const previous = displayed.get(row);
   if (previous === song) return;
   displayed.set(row, song);
-  const {rank, title, artist, move, minutes, color} = song;
+  const {rank, title, artist, move, minutes} = song;
   const [badge, credit, delta, time] = row.children;
   row.classList.toggle("leader", rank === 1);
   badge.textContent = rank;
+  badge.title = "Edit color for " + leadArtists[artist].name;
+  badge.setAttribute("aria-label", "Rank " + rank + ". " + badge.title);
   const [tile, details] = credit.children;
   if (previous?.cover !== song.cover) {
     const cover = covers[song.cover];
@@ -369,7 +533,7 @@ function labelSong(row, song) {
   details.firstChild.textContent = title;
   details.lastChild.textContent = artist;
   row.title = title + " — " + artist + " · " + minutes + " min";
-  row.style.setProperty("--color", "#" + color);
+  paintRow(row, song);
   const change = Number(move);
   delta.className = "move " + (change > 0 ? "up" : change < 0 ? "down" : move.toLowerCase());
   delta.textContent = change > 0 ? "▲ " + change : change < 0 ? "▼ " + -change : change === 0 ? "—" : move;
@@ -687,7 +851,7 @@ play.addEventListener("click", toggle);
 $("#back").addEventListener("click", () => stepWeek(-1));
 $("#next").addEventListener("click", () => stepWeek(1));
 document.addEventListener("keydown", event => {
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if ($("#colors").open || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === "ArrowRight" || event.key === "ArrowUp") stepWeek(1);
   else if (event.key === "ArrowLeft" || event.key === "ArrowDown") stepWeek(-1);
   else if (event.key === "Home") seek(first);
@@ -699,8 +863,9 @@ document.addEventListener("keydown", event => {
   $("#tip").hidden = true;
 });
 rows.forEach(row => {
+  row.firstChild.addEventListener("click", () => editColors(displayed.get(row)));
   row.addEventListener("pointerenter", event => {
-    if (playing || event.pointerType === "touch") return;
+    if (playing || $("#colors").open || event.pointerType === "touch") return;
     highlighted = displayed.get(row).id;
     draw(position);
   });
@@ -708,6 +873,20 @@ rows.forEach(row => {
     if (highlighted !== null) { highlighted = null; draw(position) }
   });
 });
+const menu = createColorMenu(weeks, leadArtists, () => {
+  for (const row of rows) {
+    const song = displayed.get(row);
+    if (song) paintRow(row, song);
+  }
+  draw(position);
+});
+function editColors(song) {
+  const resume = playing;
+  seek(scrub?.target ?? position);
+  menu.open(weeks[current], song);
+  if (resume) $("#colors").addEventListener("close", toggle, {once: true});
+}
+$("#options").addEventListener("click", () => editColors());
 document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause() });
 new ResizeObserver(() => { resizeGraph(); updateControls() }).observe(canvas);
 // A full archive opens on its latest week. A clip with earlier context opens at its start.
