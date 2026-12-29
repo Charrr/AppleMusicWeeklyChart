@@ -81,13 +81,19 @@ class HistoryTests(unittest.TestCase):
 
     def test_replacements_preserve_history_and_coexisting_rows(self):
         duplicates = self.directory / "ids.csv"
-        write_csv(duplicates, [("a", "b")], ["Old ID", "New ID"])
+        write_csv(duplicates, [("a", "b"), ("x", "y")], ["Old ID", "New ID"])
         self.chart(0, "a")
         self.chart(1, "b")
         self.chart(2, "ab")
-        weeks = build_timeline(self.directory, duplicates=duplicates)["weeks"]
+        timeline = build_timeline(self.directory, duplicates=duplicates)
+        weeks = timeline["weeks"]
         self.assertEqual(weeks[1]["songs"][0]["move"], "0")
         self.assertEqual([s["id"] for s in weeks[2]["songs"]], ["a", "b"])
+        player = self.directory / "chart.html"
+        ChartVideo.write_player(timeline, player, duplicates)
+        page = player.read_text(encoding="utf-8")
+        data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
+        self.assertEqual(json.loads(data)["csvRules"]["originals"], {"b": "a"})
 
     def test_refuses_missing_weeks_and_malformed_charts(self):
         with self.assertRaisesRegex(ValueError, "No weekly"):
@@ -131,6 +137,22 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(leads[credits[3]], leads[credits[4]])
         self.assertEqual(leads[credits[5]], {"name": "B", "key": "b"})
         self.assertEqual(leads[credits[6]]["name"], credits[6])
+
+    def test_site_contains_no_archive_and_needs_no_music_library(self):
+        with patch.object(ChartVideo, "WORKING", self.directory), patch.object(
+            ChartVideo, "load_artwork"
+        ) as lookup, redirect_stdout(io.StringIO()):
+            ChartVideo.main(["--site"])
+        lookup.assert_not_called()
+        page = (self.directory / "Visualization" / "index.html").read_text(encoding="utf-8")
+        data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
+        timeline = json.loads(data)
+        self.assertEqual(timeline["weeks"], [])
+        self.assertEqual(timeline["leadArtists"], {})
+        self.assertEqual(timeline["csvRules"]["originals"], {})
+        self.assertNotIn("artwork", timeline)
+        self.assertNotIn("Original chart", page)
+        self.assertIn("Import CSVs", page)
 
     @patch("ChartVideo.load_artwork", return_value={"a": "shared", "b": "shared"})
     def test_four_week_player_fills_only_missing_dates_and_keeps_weekly_output(self, lookup):
@@ -204,10 +226,15 @@ class HistoryTests(unittest.TestCase):
         page = (folder / "Top10_2026.03.13_2026.03.13.html").read_text(encoding="utf-8")
         self.assertNotIn(title, page)
         self.assertNotIn("__TIMELINE__", page)
+        self.assertNotIn("__CSV_IMPORT__", page)
+        self.assertRegex(page, r'<input [^>]*type="file"[^>]*multiple')
+        self.assertIn("async function importCharts(", page)
         self.assertIn("Weekly Top 10</h1>", page)
         self.assertIn('type="range"', page)
         data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
         timeline = json.loads(data)
+        self.assertEqual(timeline["csvRules"]["header"], list(SONG_HEADER))
+        self.assertIn("Tyler, The Creator", timeline["csvRules"]["groups"])
         self.assertEqual(timeline["first"], 1)
         self.assertEqual(timeline["weeks"][1]["songs"][0]["title"], title)
         self.assertFalse(list(folder.glob("*.mp4")))

@@ -50,13 +50,15 @@ Missing, empty, or malformed exports stop the comparison. The exporter leaves an
 
 ## Explore the interactive Top 10
 
-Run `python3 ChartVideo.py --interactive` for the whole archive, or choose a range of week ending dates.
+Run `python3 ChartVideo.py --site` once to create a reusable player at `WorkingFolder/Visualization/index.html`. Bookmark that file or host it as a static page. It opens with an empty import screen and contains no listening history, local track IDs or album covers. You can import each new batch of CSVs without running Python again.
+
+To start with your existing charts and embedded covers, run `python3 ChartVideo.py --interactive` for the whole archive, or choose a range of week ending dates.
 
 ```sh
 python3 ChartVideo.py --interactive --start 2026.03.01 --end 2026.05.31
 ```
 
-Open the resulting `WorkingFolder/Visualization/Top10_FIRST_LAST.html` in a browser. The file includes the chart data and works offline. Run the command again to include newly archived weeks. The full archive opens on the latest week, and a clip with earlier history opens on its first week.
+Open the resulting `WorkingFolder/Visualization/Top10_FIRST_LAST.html` in a browser. The file includes the chart data and works offline. On first use, the full archive opens on the latest week, and a clip with earlier history opens on its first week.
 
 Drag the slider to move smoothly in either direction. Release it anywhere between weeks and press Play to continue from that exact point. The week number and date show the nearest chart. Use the left and right arrow keys to step through individual weeks and Home and End to jump to either end. Playing from the last week restarts the chart. While paused, hover over a song to highlight its trail.
 
@@ -67,6 +69,16 @@ Choose **Artist colors** beside the timeline or click a rank badge to edit that 
 The player saves changes in browser storage when available. Browsers can store preferences separately for each local HTML file. These edits affect playback only and leave CSVs and video exports unchanged.
 
 On macOS, the exporter uses Swift to read album covers from your local Music library. It checks the track ID and known replacement IDs first. If those are missing, it uses an exact title and artist match only when a single library track matches. The HTML embeds each distinct thumbnail once, so covers work offline. Missing covers get a music note. If no artwork is available, the chart uses its original layout. Add `--no-artwork` to skip the lookup entirely.
+
+### Import charts in the browser
+
+Choose **Import CSVs** or drop one or more files from the same series onto the page. On a Mac, Shift-click a range or Command-click individual files. The player sorts them by ending date, opens on the latest chart and uses the first ten rows of each file in their original order. Press **Replay** to watch from the beginning. Gold rings on the slider mark missing dates. Lines and rank comparisons stop at those gaps.
+
+Keep the exported filenames, such as `SongChart_2026.01.30_2026.01.02.csv`. The first date is the end of the period and the second is its start. The player reads UTF-8 song charts with the columns `Track ID`, `Play Count`, `Total Played Minutes` and `Artist - Title`. You can select the entire set of CSVs in the four-week folder. Song charts take priority over companion artist charts. Select only `ArtistChart_*.csv` for artist rankings or only legacy `Chart_*.csv` for play counts.
+
+**Each valid import replaces the entire previous chart.** Select every date you want to keep. For example, importing the 52 weekly files ending January 2 through December 25, 2026 makes January 2 week 1. All entries on that date start as new, and the graph, slider, artist menu and re-entry history use only those 52 files. An invalid selection leaves the last good chart intact.
+
+The browser processes the files locally and saves just the latest Top 10 series for that page. Reopening it in the same browser profile restores the selection while site storage is available. Clearing site data removes it. Artist color preferences are saved separately. Dated players can reuse covers already embedded for matching track IDs. Imports leave the HTML and CSV files unchanged.
 
 ### Four-week Top 10
 
@@ -105,6 +117,6 @@ For tracks longer than 31 seconds, the playback tool plays just over 30 seconds 
 
 The top-level Python scripts are command-line entry points. [weekly_chart/exports.py](weekly_chart/exports.py) reads snapshots and computes play-count changes. [weekly_chart/music.py](weekly_chart/music.py) runs AppleScripts. The query and playback tools run their sources from [applescript/](applescript/) directly.
 
-Run `python3 -m unittest` for offline tests. They use temporary CSVs and simulated Music responses. After editing the exporter, rebuild its Script Editor file with `osacompile -o PlayCountExporter.scpt applescript/PlayCountExporter.applescript`.
+Run `python3 -m unittest` for offline tests with temporary CSVs and simulated Music responses. Run `node --test tests/test_csv_import.js` to test the browser importer. After editing the exporter, rebuild its Script Editor file with `osacompile -o PlayCountExporter.scpt applescript/PlayCountExporter.applescript`.
 
 Keep the root `.scpt` helpers beside the scripts. `_archived/` contains older implementations. Git ignores `WorkingFolder/` and new files in `_backup/`. Existing committed backup charts remain in Git.

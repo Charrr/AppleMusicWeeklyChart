@@ -9,7 +9,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from weekly_chart.charts import first_artist_key, first_artist_name
+from weekly_chart.charts import ARTIST_ALIASES, GROUP_NAMES, SONG_HEADER, first_artist_key, first_artist_name
 from weekly_chart.exports import read_removed_duplicates
 from weekly_chart.history import build_timeline, chart_date
 from weekly_chart.rolling import FOLDERS
@@ -57,18 +57,25 @@ def add_artwork(timeline, duplicates):
     print(f"Found album covers for {len(images)} of {len(tracks)} tracks.", flush=True)
 
 
-def write_player(timeline, output):
-    """Make a standalone page that can be opened locally, including offline."""
+def write_player(timeline, output, duplicates=None):
+    """Render a standalone player. An empty timeline makes a reusable import site."""
     sources = ROOT / "visualization"
     template = (sources / "player.html").read_text(encoding="utf-8")
     template = template.replace("__ARTIST_COLORS__", (sources / "artist-colors.js").read_text(encoding="utf-8"))
+    template = template.replace("__CSV_IMPORT__", (sources / "csv-import.js").read_text(encoding="utf-8"))
     template = template.replace("__CHART_TITLE__", timeline["title"])
+    template = template.replace("__BRAND__", "Charlie’s Apple Music" if timeline["weeks"] else "Chart Player")
     template = template.replace("__ENDING__", "Week ending" if timeline["windowWeeks"] == 1 else "Period ending")
     # Use the same lead-artist rules for the menu and the default colors.
     credits = dict.fromkeys(song["artist"] for week in timeline["weeks"] for song in week["songs"])
     leads = {name: dict(key=first_artist_key(name), name=first_artist_name(name)) for name in credits}
+    # Keep replacement links for known tracks without embedding the full library.
+    ids = {song["id"] for week in timeline["weeks"] for song in week["songs"]}
+    originals = read_removed_duplicates(duplicates) if duplicates else {}
+    rules = dict(header=SONG_HEADER, groups=GROUP_NAMES, aliases=ARTIST_ALIASES,
+                 originals={new: old for new, old in originals.items() if old in ids})
+    data = dict(timeline, leadArtists=leads, csvRules=rules)
     # Even inside a JSON script block, a song title could close the element.
-    data = dict(timeline, leadArtists=leads)
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(template.replace("__TIMELINE__", payload), encoding="utf-8")
@@ -94,7 +101,9 @@ def render(timeline, output):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--interactive", action="store_true", help="write a standalone HTML player")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--interactive", action="store_true", help="write a standalone HTML player")
+    mode.add_argument("--site", action="store_true", help="write an empty, reusable CSV player as index.html")
     parser.add_argument("--no-artwork", action="store_true", help="skip the local Music artwork lookup")
     parser.add_argument("--weeks", type=int, choices=sorted(FOLDERS), default=1,
                         help="weeks of listening per chart (default: 1)")
@@ -102,10 +111,15 @@ def main(argv=None):
     parser.add_argument("--end", type=chart_date, metavar="YYYY.MM.DD", help="last week ending on or before this date")
     args = parser.parse_args(argv)
     try:
+        destination = WORKING / "Visualization"
+        if args.site:
+            output = destination / "index.html"
+            write_player(dict(title="Chart Player", weeks=[], first=0, windowWeeks=1), output)
+            print(f"Wrote {output}")
+            return
         directory = WORKING / FOLDERS[args.weeks]
         if args.weeks == 1:
             directory /= "SongCharts"
-        destination = WORKING / "Visualization"
         duplicates = WORKING / "AllExports" / "removed-duplicates.csv"
         timeline = build_timeline(
             directory, args.start, args.end, duplicates,
@@ -122,7 +136,7 @@ def main(argv=None):
         if not args.no_artwork:
             add_artwork(timeline, duplicates)
         if args.interactive:
-            write_player(timeline, output)
+            write_player(timeline, output, duplicates)
         else:
             render(timeline, output)
         print(f"Wrote {output}")

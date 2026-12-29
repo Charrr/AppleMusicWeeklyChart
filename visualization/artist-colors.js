@@ -26,7 +26,7 @@ function toHex({h, s, v}) {
   }).join("").toUpperCase();
 }
 
-function createColorMenu(weeks, leads, repaint) {
+function createColorMenu(repaint) {
   const dialog = $("#colors");
   const select = $("#artist");
   const wheel = $("#wheel");
@@ -36,27 +36,34 @@ function createColorMenu(weeks, leads, repaint) {
   const prefix = "appleMusicWeeklyChart.artistColor.";
   const valid = value => /^[0-9a-f]{6}$/i.test(value);
 
-  // Keep the original value separate so a reset restores the exported palette.
-  for (const week of weeks) {
-    for (const song of week.songs) {
-      const {key, name} = leads[song.artist];
-      if (!artists.has(key)) artists.set(key, {key, name, original: song.color, songs: []});
-      artists.get(key).songs.push(song);
-    }
-  }
-  $("#options").disabled = !artists.size;
+  const preferences = new Map();
+  let selected, hsv, sorted, leads;
   function apply(artist, color) {
     artist.color = color;
     for (const song of artist.songs) song.color = color;
   }
-  for (const artist of artists.values()) {
-    let saved;
-    try { saved = localStorage.getItem(prefix + artist.key) }
-    catch { $("#storage-warning").hidden = false }
-    apply(artist, valid(saved) ? saved.toUpperCase() : artist.original);
+  function setData(weeks, leadArtists) {
+    selected = null;
+    select.replaceChildren();
+    leads = leadArtists;
+    artists.clear();
+    for (const week of weeks) {
+      for (const song of week.songs) {
+        const {key, name} = leads[song.artist];
+        if (!artists.has(key)) artists.set(key, {key, name, original: song.color, songs: []});
+        artists.get(key).songs.push(song);
+      }
+    }
+    $("#options").disabled = !artists.size;
+    sorted = [...artists.values()].sort((a, b) => a.name.localeCompare(b.name));
+    for (const artist of sorted) {
+      let saved = preferences.get(artist.key);
+      try { saved ??= localStorage.getItem(prefix + artist.key) }
+      catch { $("#storage-warning").hidden = false }
+      apply(artist, valid(saved) ? saved.toUpperCase() : artist.original);
+    }
   }
 
-  let selected, hsv;
   function updateControls() {
     const angle = hsv.h * Math.PI / 180;
     $("#picker").style.left = (50 + 50 * hsv.s * Math.sin(angle)) + "%";
@@ -84,6 +91,7 @@ function createColorMenu(weeks, leads, repaint) {
     const color = toHex(hsv);
     if (selected.color !== color) {
       apply(selected, color);
+      preferences.set(selected.key, color);
       repaint();
       try {
         if (color === selected.original) localStorage.removeItem(prefix + selected.key);
@@ -97,7 +105,9 @@ function createColorMenu(weeks, leads, repaint) {
 
   window.addEventListener("storage", event => {
     if (!event.key?.startsWith(prefix)) return;
-    const artist = artists.get(event.key.slice(prefix.length));
+    const key = event.key.slice(prefix.length);
+    preferences.delete(key);
+    const artist = artists.get(key);
     if (!artist) return;
     apply(artist, valid(event.newValue) ? event.newValue.toUpperCase() : artist.original);
     if (artist === selected) chooseArtist();
@@ -168,12 +178,12 @@ function createColorMenu(weeks, leads, repaint) {
     for (const artist of entries) list.append(new Option(artist.name, artist.key));
     select.append(list);
   }
-  const sorted = [...artists.values()].sort((a, b) => a.name.localeCompare(b.name));
   return {
+    setData,
     open(week, song) {
       const current = new Set(week.songs.map(s => leads[s.artist].key));
       select.replaceChildren();
-      group("This week", [...current].map(key => artists.get(key)));
+      group("Current chart", [...current].map(key => artists.get(key)));
       group("Other artists", sorted.filter(a => !current.has(a.key)));
       if (song) select.value = leads[song.artist].key;
       chooseArtist();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__CHART_TITLE__ · Charlie’s Apple Music</title>
+<title>__CHART_TITLE__</title>
 <style>
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -32,6 +32,97 @@ body {
   display: grid;
   place-items: center;
 }
+#welcome {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: clamp(22px, 4vw, 56px);
+  background:
+    radial-gradient(ellipse at 0% 50%, #f2316519, transparent 38%),
+    radial-gradient(ellipse at 100% 58%, #765bfe24, transparent 38%), #0b0b13;
+}
+.mast, .wordmark, .privacy, #choose {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mast { justify-content: space-between }
+.wordmark { font-weight: 720; font-size: 1.4rem; letter-spacing: -0.04em }
+.wordmark svg { width: 28px; color: var(--accent) }
+.privacy { font-size: 0.9rem; color: #b7b6cd; gap: 7px }
+.privacy svg { width: 17px }
+.intro {
+  text-align: center;
+  align-self: center;
+  margin: 3rem auto;
+  max-width: 32rem;
+}
+.intro h1 {
+  display: block;
+  font-size: clamp(2.6rem, 6.2vw, 6rem);
+  line-height: 1;
+  letter-spacing: -0.068em;
+}
+.intro p {
+  color: #c1c0d0;
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+  line-height: 1.45;
+  max-width: 21em;
+  text-wrap: balance;
+  margin: 1.25rem auto 2rem;
+}
+#choose {
+  margin: auto;
+  border-radius: 100px;
+  background: #ff5674;
+  color: #1b0711;
+  font-weight: 720;
+  font-size: 1.05rem;
+  padding: 1rem 1.65rem;
+  box-shadow: 0 6px 36px #fc436325;
+}
+#choose:hover { background: #ff7890 }
+#choose svg { width: 1.4em }
+.drop-hint { display: block; color: #a9aabe; margin-top: 1rem; font-size: 0.94rem }
+.format { color: #a9aabe; text-align: center; font-size: 0.94rem; line-height: 1.6 }
+.format b { color: #deddea; font-weight: 570 }
+.trails { position: absolute; z-index: -1; width: 100%; height: 100%; pointer-events: none }
+.trails path { fill: none; stroke-width: 6; stroke-linecap: round }
+.trails circle { stroke: #100e1a; stroke-width: 4 }
+#welcome #notice { left: 50%; transform: translateX(-50%); bottom: 1.5rem; max-width: calc(100% - 32px) }
+body.dragging::after {
+  content: "Drop CSVs to replace the chart";
+  position: fixed;
+  inset: 12px;
+  border: 2px dashed #ff7690;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: #100c19eb;
+  font-size: clamp(1rem, 3vw, 2rem);
+  font-weight: 660;
+  z-index: 4;
+  pointer-events: none;
+}
+@media (max-width: 850px) {
+  .trails { width: 130%; left: -15% }
+}
+@media (max-width: 640px) {
+  .trails { width: 155%; left: -27.5%; height: 62%; top: -6%; opacity: 0.8 }
+  .intro { margin: 7rem auto 2.5rem }
+  .wordmark { font-size: 1.125rem }
+  .wordmark svg { width: 23px }
+  .privacy { font-size: 0.81rem }
+  .format { font-size: 0.875rem }
+}
+@media (max-width: 420px) {
+  .privacy span { display: none }
+}
 main {
   width: min(100%, 2040px);
   min-width: 0;
@@ -48,7 +139,7 @@ h1 {
   letter-spacing: -0.05em;
 }
 h1 svg { width: 1.08em; color: var(--accent) }
-.heading span {
+#brand {
   color: #beb9c9;
   font-size: clamp(15px, 1.55vw, 29px);
   letter-spacing: -0.025em;
@@ -165,7 +256,7 @@ button {
   place-items: center;
 }
 .transport svg { width: 50%; fill: currentColor }
-.transport button:hover, #options:hover, dialog button:hover { background-color: #ffffff12 }
+.transport button:hover, .tools button:hover, dialog button:hover { background-color: #ffffff12 }
 button.rank:hover { outline: 2px solid var(--color); outline-offset: 2px }
 button:disabled { opacity: 0.32; cursor: default; background: none }
 #play { background: var(--accent); color: white; width: clamp(42px, 3.5vw, 64px) }
@@ -234,7 +325,8 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
   pointer-events: none;
   transform: translateX(-50%);
 }
-#options {
+.tools { display: flex; align-items: center; gap: 8px }
+.tools button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -247,7 +339,29 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
   font-weight: 600;
   white-space: nowrap;
 }
-#options svg { width: 1.4em }
+.tools svg { width: 1.4em }
+#notice {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: max-content;
+  max-width: 46%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  z-index: 3;
+  padding: 8px 10px 8px 16px;
+  background: #262639;
+  box-shadow: 0 6px 32px #0007;
+  border: 1px solid #ffffff24;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#notice.error { border-color: #ff7188; background: #371e2b }
+#notice button { width: 30px; flex-shrink: 0; height: 30px; font-size: 21px }
+.tick.gap { outline: 2px solid #ffcc79; z-index: 1 }
 #colors {
   color: var(--ink);
   background: #1b1b2a;
@@ -344,12 +458,14 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
 #reset-color { display: flex; align-items: center; gap: 8px }
 #reset-color::before { width: 14px; height: 14px; background: var(--original) }
 #storage-warning { font-size: 13px; color: var(--muted); margin: 12px 0 0 }
-@media (max-width: 900px) {
-  #options { height: 44px; width: 44px; justify-content: center; padding: 0 }
-  #options span { display: none }
+@media (max-width: 1000px) {
+  .tools button { height: 44px; width: 44px; justify-content: center; padding: 0 }
+  .tools span { display: none }
+  .tools { gap: 4px }
 }
 @media (max-width: 840px) {
-  .heading span, .date span { display: none }
+  #brand, .date span { display: none }
+  #notice { max-width: 100% }
   :root { --columns: var(--badge) minmax(0, 1fr) 52px 63px; --small: 10px }
   .chart, .chart.with-artwork { grid-template-columns: minmax(0, 1fr) max(55%, 330px) }
 }
@@ -368,7 +484,7 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
   .fields > :first-child { font-size: 0 }
   .fields > :first-child::after { content: "#"; font-size: 12px }
   .fields > :last-child { font-size: 0 }
-  .fields > :last-child::after { content: "Min"; font-size: 10px }
+  .fields > :last-child::after { content: attr(data-short); font-size: 10px }
   h1 { font-size: clamp(17px, 5vw, 24px) }
   .date time { font-size: clamp(13px, 3.8vw, 20px) }
   footer { flex-wrap: wrap; justify-content: space-between; gap: 4px; padding-bottom: 15px }
@@ -381,6 +497,9 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
   label { font-size: 13px }
   .move { font-size: 10px; letter-spacing: 0 }
 }
+@media (max-width: 400px) {
+  #unit { display: none }
+}
 @media (max-width: 350px) {
   .transport { gap: 0 }
   label[for="week"] { font-size: 12px; letter-spacing: 0.05em }
@@ -388,22 +507,81 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
 </style>
 </head>
 <body>
-<main>
+<input id="files" type="file" accept=".csv,text/csv" multiple hidden>
+<section id="welcome" aria-labelledby="welcome-title" hidden>
+  <div class="mast">
+    <div class="wordmark">
+      <svg viewBox="0 0 62 64" aria-hidden="true">
+        <path d="M4 24v16M15 14v36M26 4v56M37 17v30M48 10v44M59 21v22" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      </svg>Chart Player
+    </div>
+    <div class="privacy">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/>
+      </svg><div>Private<span> to this browser</span></div>
+    </div>
+  </div>
+  <svg class="trails" viewBox="0 0 1440 820" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <pattern id="grid" width="160" height="80" x="80" y="10" patternUnits="userSpaceOnUse">
+        <path d="M0 80V0H160" stroke="#cbcafa" style="stroke-width:2"/>
+      </pattern>
+      <linearGradient id="fade">
+        <stop stop-color="white"/><stop offset="0.2" stop-color="white"/>
+        <stop offset="0.34"/><stop offset="0.66"/>
+        <stop offset="0.8" stop-color="white"/><stop offset="1" stop-color="white"/>
+      </linearGradient>
+      <mask id="edges"><rect width="1440" height="820" fill="url(#fade)"/></mask>
+    </defs>
+    <g mask="url(#edges)">
+      <rect y="170" width="1440" height="480" fill="url(#grid)" opacity=".08"/>
+      <path d="M-80 250C0 250 0 490 80 490S160 410 240 410S320 570 400 570H510" stroke="#8974ff"/>
+      <path d="M-80 570C0 570 0 330 80 330S160 250 240 250S320 330 400 330H510" stroke="#ff587a"/>
+      <path d="M-80 410C0 410 0 570 80 570S160 490 240 490S320 410 400 410H510" stroke="#61ddc3"/>
+      <g fill="#8974ff"><circle cx="80" cy="490" r="10"/><circle cx="240" cy="410" r="10"/><circle cx="400" cy="570" r="10"/></g>
+      <g fill="#ff587a"><circle cx="80" cy="330" r="10"/><circle cx="240" cy="250" r="10"/><circle cx="400" cy="330" r="10"/></g>
+      <g fill="#61ddc3"><circle cx="80" cy="570" r="10"/><circle cx="240" cy="490" r="10"/><circle cx="400" cy="410" r="10"/></g>
+      <path d="M930 490H1040C1120 490 1120 570 1200 570S1280 410 1360 410S1440 330 1520 330" stroke="#ffc376"/>
+      <path d="M930 410H1040C1120 410 1120 250 1200 250S1280 330 1360 330S1440 570 1520 570" stroke="#a78bff"/>
+      <path d="M930 250H1040C1120 250 1120 490 1200 490S1280 250 1360 250S1440 170 1520 170" stroke="#ff587a"/>
+      <g fill="#ffc376"><circle cx="1040" cy="490" r="10"/><circle cx="1200" cy="570" r="10"/><circle cx="1360" cy="410" r="10"/></g>
+      <g fill="#a78bff"><circle cx="1040" cy="410" r="10"/><circle cx="1200" cy="250" r="10"/><circle cx="1360" cy="330" r="10"/></g>
+      <g fill="#ff587a"><circle cx="1040" cy="250" r="10"/><circle cx="1200" cy="490" r="10"/><circle cx="1360" cy="250" r="10"/></g>
+    </g>
+  </svg>
+  <div class="intro">
+    <h1 id="welcome-title">Your Top 10</h1>
+    <p>Choose your Apple Music chart files to watch your rankings change over time.</p>
+    <button id="choose">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h7a1 1 0 0 1 1 1v3H6l-3 8h16l3-8h-2"/>
+      </svg>
+      Import CSVs
+    </button>
+    <span class="drop-hint">or drop files anywhere</span>
+  </div>
+  <div class="format">Select one or more dated <b>SongChart</b> or <b>ArtistChart</b> CSVs.<br>Only your latest selection is saved in this browser.</div>
+</section>
+<main hidden>
   <header>
     <div class="heading">
       <h1><svg viewBox="0 0 62 64" aria-hidden="true">
         <path d="M4 24v16M15 14v36M26 4v56M37 17v30M48 10v44M59 21v22" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
       </svg>__CHART_TITLE__</h1>
-      <span>Charlie’s Apple Music</span>
+      <span id="brand">__BRAND__</span>
     </div>
     <div class="date"><span class="caption">__ENDING__</span><time aria-live="polite"></time></div>
   </header>
   <section class="chart" aria-label="Top songs by listening time">
     <canvas aria-hidden="true"></canvas>
     <div class="fields caption" aria-hidden="true">
-      <span>Rank</span><span>Song / Artist</span><span>Move</span><span>Minutes</span>
+      <span>Rank</span><span id="credit-label">Song / Artist</span><span>Move</span><span id="metric" data-short="Min">Minutes</span>
     </div>
     <ol aria-label="This week"></ol>
+    <div id="notice" hidden>
+      <span role="status"></span>
+      <button aria-label="Dismiss message">×</button>
+    </div>
   </section>
   <footer>
     <div class="transport">
@@ -417,21 +595,29 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5h3v14h-3zM4 5v14l12-7z"/></svg>
       </button>
     </div>
-    <label for="week">Week <span id="number"></span> / <span id="count"></span></label>
+    <label for="week"><span id="unit">Week</span> <span id="number"></span> / <span id="count"></span></label>
     <div class="timeline">
       <div class="rail" aria-hidden="true"></div>
       <input id="week" type="range" min="1" step="any" value="1" aria-label="Week">
       <div class="ends" aria-hidden="true"><span></span><span></span></div>
       <div id="tip" hidden></div>
     </div>
-    <button id="options" aria-label="Artist colors" title="Artist colors" aria-haspopup="dialog" aria-controls="colors">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="7" r="6" fill="#ff7188"/>
-        <circle cx="7" cy="16" r="6" fill="#69e4be"/>
-        <circle cx="17" cy="16" r="6" fill="#9d8aff"/>
-      </svg>
-      <span>Artist colors</span>
-    </button>
+    <div class="tools">
+      <button id="import" aria-label="Import CSVs" title="Replace this chart with a new selection of CSVs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 15V3m-5 5 5-5 5 5M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/>
+        </svg>
+        <span>Import CSVs</span>
+      </button>
+      <button id="options" aria-label="Artist colors" title="Artist colors" aria-haspopup="dialog" aria-controls="colors">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="7" r="6" fill="#ff7188"/>
+          <circle cx="7" cy="16" r="6" fill="#69e4be"/>
+          <circle cx="17" cy="16" r="6" fill="#9d8aff"/>
+        </svg>
+        <span>Artist colors</span>
+      </button>
+    </div>
   </footer>
 </main>
 <dialog id="colors" aria-labelledby="color-title">
@@ -465,37 +651,39 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
 </dialog>
 <script id="data" type="application/json">__TIMELINE__</script>
 <script>__ARTIST_COLORS__</script>
+<script>__CSV_IMPORT__</script>
 <script>
 "use strict";
 const $ = selector => document.querySelector(selector);
-const {weeks, first, artwork = [], leadArtists} = JSON.parse($("#data").textContent);
-$(".chart").classList.toggle("with-artwork", artwork.length > 0);
+let embedded = JSON.parse($("#data").textContent);
+$("#data").remove();
+const library = chartLibrary(embedded);
+const storageKey = "appleMusicWeeklyChart.latest.v1:" + location.pathname.replace(/\/index\.html$/, "/");
 // Warm the browser's image cache before scrolling through the timeline.
-const covers = artwork.map(jpeg => {
+const covers = (embedded.artwork || []).map(jpeg => {
   const image = new Image();
   image.src = "data:image/jpeg;base64," + jpeg;
   return image;
 });
-const last = weeks.length - 1;
-const count = weeks.length - first;
+let weeks, leadArtists, first, last, count, byId, ticks, unit, artistsOnly, plays;
 const range = $("#week");
 const play = $("#play");
+const notice = $("#notice");
 const canvas = $("canvas");
 const ctx = canvas.getContext("2d");
 const pad = n => String(n).padStart(2, "0");
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const smooth = n => n * n * (3 - 2 * n);
-const byId = weeks.map(week => new Map(week.songs.map(song => [song.id, song])));
 // Only the label is rounded to a week. The graph and thumb use fractional weeks.
-let position = first;
-let current = first;
+let position, current;
 let playing = false;
 let frame;
 let scrub = null;
 let highlighted = null;
 let width, rowHeight, topMargin, left, step;
 
-const rows = Array.from({length: 20}, () => {
+let rows = [];
+function makeRow() {
   const li = document.createElement("li");
   li.className = "song";
   li.hidden = true;
@@ -504,9 +692,17 @@ const rows = Array.from({length: 20}, () => {
     '<div class="details"><b></b><span></span></div></div>' +
     '<span class="move"></span><span class="minutes"></span>';
   li.querySelector("img").onerror = event => event.target.removeAttribute("src");
-  $("ol").append(li);
+  li.firstChild.addEventListener("click", () => editColors(displayed.get(li)));
+  li.addEventListener("pointerenter", event => {
+    if (playing || $("#colors").open || event.pointerType === "touch") return;
+    highlighted = displayed.get(li).id;
+    draw(position);
+  });
+  li.addEventListener("pointerleave", () => {
+    if (highlighted !== null) { highlighted = null; draw(position) }
+  });
   return li;
-});
+}
 
 function showDate(index) {
   $("time").textContent = weeks[index].heading;
@@ -531,14 +727,14 @@ function labelSong(row, song) {
     else tile.firstChild.removeAttribute("src");
   }
   details.firstChild.textContent = title;
-  details.lastChild.textContent = artist;
-  row.title = title + " — " + artist + " · " + minutes + " min";
+  details.lastChild.textContent = artistsOnly ? "" : artist;
+  row.title = (artistsOnly ? title : title + " — " + artist) + " · " + minutes + (plays ? " plays" : " min");
   paintRow(row, song);
   const change = Number(move);
   delta.className = "move " + (change > 0 ? "up" : change < 0 ? "down" : move.toLowerCase());
   delta.textContent = change > 0 ? "▲ " + change : change < 0 ? "▼ " + -change : change === 0 ? "—" : move;
-  time.textContent = minutes.toFixed(1);
-  const status = {NEW: "New entry", RE: "Re-entry", 0: "Unchanged"}[move] ||
+  time.textContent = plays ? minutes : minutes.toFixed(1);
+  const status = {NEW: "New entry", RE: "Re-entry", 0: "Unchanged", "—": "No preceding chart"}[move] ||
     (change > 0 ? "Up " + change : "Down " + -change);
   row.setAttribute("aria-label", rank + ". " + row.title + ". " + status);
 }
@@ -554,7 +750,7 @@ function showRows(index, x) {
     for (const song of weeks[index].songs) items.push({song, rank: song.rank, opacity: 1});
   } else {
     for (const song of weeks[index].songs) {
-      const next = byId[index + 1].get(song.id);
+      const next = !weeks[index + 1].gap && byId[index + 1].get(song.id);
       if (next) {
         // Evaluate the same cubic drawn below. The shared slope carries a
         // rising or falling song smoothly through the weekly sample.
@@ -567,7 +763,7 @@ function showRows(index, x) {
     for (const entering of [false, true]) {
       const other = byId[entering ? index : index + 1];
       for (const song of weeks[entering ? index + 1 : index].songs) {
-        if (other.has(song.id)) continue;
+        if (!weeks[index + 1].gap && other.has(song.id)) continue;
         const at = handoff(song.rank);
         const t = entering ? (1 - x) / (1 - at) : x / at;
         if (t >= 1) continue;
@@ -655,7 +851,7 @@ function draw(position) {
   for (let i = from; i <= to; i++) {
     const x = column(i);
     path([x, topMargin, x, y(10) + rowHeight / 3], "#ffffff10", 1);
-    const label = step > 64 ? weeks[i].label : weeks[i].date.slice(5).replace(".", "/");
+    const label = step > 64 || unit === "Year" ? weeks[i].label : weeks[i].date.slice(5).replace(".", "/");
     const half = ctx.measureText(label).width / 2;
     if (i % labelStride === 0) {
       const room = Math.min(x - left * 0.4 - half, width - x - half - 16);
@@ -671,7 +867,7 @@ function draw(position) {
     for (let i = from; i <= to; i++) {
       const x = column(i);
       ctx.globalAlpha = focused ? 1 : highlighted !== null ? 0.16 : 1 - 0.1 * Math.max(0, position - i);
-      if (i > 0) {
+      if (i > 0 && !weeks[i].gap) {
         for (const song of weeks[i - 1].songs) {
           if (!include(song)) continue;
           const destination = byId[i].get(song.id);
@@ -686,10 +882,9 @@ function draw(position) {
           path(curve, "#0b0b13", weight * 2);
           path(curve, "#" + song.color, weight);
         }
-      }
-      for (const song of weeks[i].songs) {
-        if (!include(song)) continue;
-        if (i > 0 && !byId[i - 1].has(song.id)) tail(song, x, true, weight);
+        for (const song of weeks[i].songs) {
+          if (include(song) && !byId[i - 1].has(song.id)) tail(song, x, true, weight);
+        }
       }
     }
     // Draw the week dots above both adjoining segments.
@@ -708,18 +903,63 @@ function draw(position) {
   ctx.restore();
 }
 
-range.max = count;
-range.disabled = play.disabled = count === 1;
-$("#count").textContent = pad(count);
-$(".ends").firstElementChild.textContent = weeks[first].heading;
-$(".ends").lastElementChild.textContent = count > 1 ? weeks[last].heading : "";
-const ticks = weeks.slice(first).map((_, i) => {
-  const tick = document.createElement("span");
-  tick.className = "tick";
-  tick.style.left = (count === 1 ? 50 : 100 * i / (count - 1)) + "%";
-  $(".rail").append(tick);
-  return tick;
-});
+// Replace the timeline only after validation.
+function showTimeline(data, imported = true) {
+  cancelAnimationFrame(frame);
+  playing = false;
+  scrub = highlighted = null;
+  $("#tip").hidden = true;
+  $("#tip").textContent = "";
+  $("#welcome").hidden = true;
+  $("main").hidden = false;
+  $(".chart").append(notice);
+  notice.hidden = true;
+  ({weeks, leadArtists, first, artistsOnly = false, plays = false, unit = "Week"} = data);
+  last = weeks.length - 1;
+  count = weeks.length - first;
+  byId = weeks.map(week => new Map(week.songs.map(song => [song.id, song])));
+  menu.setData(weeks, leadArtists);
+
+  // A shorter selection must also clear the old hidden rows and hover targets.
+  rows = Array.from({length: 20}, makeRow);
+  $("ol").replaceChildren(...rows);
+  $("main h1").lastChild.textContent = data.title;
+  if (imported) $("#brand").textContent = count === 1 ? "1 chart" : count + " charts";
+  document.title = data.title + " · " + (imported ? "Chart Player" : $("#brand").textContent);
+  $(".date .caption").textContent = data.windowWeeks === 1 ? "Week ending" : "Period ending";
+  $(".chart").classList.toggle("with-artwork", !artistsOnly && covers.length > 0);
+  $("#credit-label").textContent = artistsOnly ? "Artist" : "Song / Artist";
+  $("#metric").textContent = plays ? "Plays" : "Minutes";
+  $("#metric").dataset.short = plays ? "Plays" : "Min";
+  $(".chart").setAttribute("aria-label", artistsOnly ? "Top artists by listening time" :
+    plays ? "Top songs by play count" : "Top songs by listening time");
+  $("ol").setAttribute("aria-label", "This " + unit.toLowerCase());
+  $("#unit").textContent = unit;
+  range.setAttribute("aria-label", unit);
+  for (const [id, action, arrow] of [["#back", "Previous", "←"], ["#next", "Next", "→"]]) {
+    const label = action + " " + unit.toLowerCase();
+    $(id).setAttribute("aria-label", label);
+    $(id).title = label + " (" + arrow + ")";
+  }
+  range.max = count;
+  range.disabled = play.disabled = count === 1;
+  $("#count").textContent = pad(count);
+  $(".ends").firstElementChild.textContent = weeks[first].heading;
+  $(".ends").lastElementChild.textContent = count > 1 ? weeks[last].heading : "";
+  ticks = weeks.slice(first).map((week, i) => {
+    const tick = document.createElement("span");
+    tick.className = week.gap ? "tick gap" : "tick";
+    tick.style.left = (count === 1 ? 50 : 100 * i / (count - 1)) + "%";
+    return tick;
+  });
+  $(".rail").replaceChildren(...ticks);
+  position = first === 0 ? last : first;
+  current = Math.round(position);
+  showDate(current);
+  resizeGraph();
+  updateControls();
+  renderAt(position);
+}
 
 function updateControls() {
   const label = playing ? "Pause" : position === last && count > 1 ? "Replay" : "Play";
@@ -729,10 +969,10 @@ function updateControls() {
   $("#back").disabled = position === first;
   $("#next").disabled = position === last;
   $("#number").textContent = pad(current - first + 1);
-  range.setAttribute("aria-valuetext", "Week " + (current - first + 1) + " of " + count + ", " + weeks[current].heading);
+  range.setAttribute("aria-valuetext", unit + " " + (current - first + 1) + " of " + count + ", " + weeks[current].heading);
   const stride = Math.max(1, Math.ceil(count * 14 / Math.max(1, range.clientWidth)));
   ticks.forEach((tick, i) => {
-    tick.hidden = i % stride !== 0 && i < count - 1;
+    tick.hidden = i % stride !== 0 && i < count - 1 && !weeks[first + i].gap;
     tick.style.backgroundColor = i <= position - first ? "var(--accent)" : "#51526a";
   });
 }
@@ -745,6 +985,7 @@ function updateProgress() {
 function renderAt(value) {
   const previous = position;
   position = clamp(value, first, last);
+  if (!notice.hidden && position !== previous && !notice.classList.contains("error")) notice.hidden = true;
   const index = Math.floor(position);
   const active = Math.round(position);
   const dateChanged = current !== active;
@@ -835,7 +1076,8 @@ function preview(event) {
   const fraction = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
   const i = Math.round(fraction * (count - 1));
   const tip = $("#tip");
-  tip.textContent = "Week " + pad(i + 1) + " · " + weeks[first + i].heading;
+  tip.textContent = unit + " " + pad(i + 1) + " · " + weeks[first + i].heading +
+    (weeks[first + i].gap ? " · Gap before" : "");
   tip.hidden = false;
   const half = tip.offsetWidth / 2;
   tip.style.left = clamp(event.clientX - range.getBoundingClientRect().left, half, range.clientWidth - half) + "px";
@@ -851,7 +1093,7 @@ play.addEventListener("click", toggle);
 $("#back").addEventListener("click", () => stepWeek(-1));
 $("#next").addEventListener("click", () => stepWeek(1));
 document.addEventListener("keydown", event => {
-  if ($("#colors").open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!weeks || $("#colors").open || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === "ArrowRight" || event.key === "ArrowUp") stepWeek(1);
   else if (event.key === "ArrowLeft" || event.key === "ArrowDown") stepWeek(-1);
   else if (event.key === "Home") seek(first);
@@ -862,18 +1104,7 @@ document.addEventListener("keydown", event => {
   event.preventDefault();
   $("#tip").hidden = true;
 });
-rows.forEach(row => {
-  row.firstChild.addEventListener("click", () => editColors(displayed.get(row)));
-  row.addEventListener("pointerenter", event => {
-    if (playing || $("#colors").open || event.pointerType === "touch") return;
-    highlighted = displayed.get(row).id;
-    draw(position);
-  });
-  row.addEventListener("pointerleave", () => {
-    if (highlighted !== null) { highlighted = null; draw(position) }
-  });
-});
-const menu = createColorMenu(weeks, leadArtists, () => {
+const menu = createColorMenu(() => {
   for (const row of rows) {
     const song = displayed.get(row);
     if (song) paintRow(row, song);
@@ -881,6 +1112,7 @@ const menu = createColorMenu(weeks, leadArtists, () => {
   draw(position);
 });
 function editColors(song) {
+  if ($("#import").disabled) return;
   const resume = playing;
   seek(scrub?.target ?? position);
   menu.open(weeks[current], song);
@@ -888,11 +1120,80 @@ function editColors(song) {
 }
 $("#options").addEventListener("click", () => editColors());
 document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause() });
-new ResizeObserver(() => { resizeGraph(); updateControls() }).observe(canvas);
-// A full archive opens on its latest week. A clip with earlier context opens at its start.
-resizeGraph();
-showDate(first);
-seek(first === 0 ? last : first);
+new ResizeObserver(() => {
+  if (weeks) { resizeGraph(); updateControls() }
+}).observe(canvas);
+let noticeTimer;
+function notify(message, error = false) {
+  clearTimeout(noticeTimer);
+  $("#notice span").textContent = message;
+  notice.classList.toggle("error", error);
+  notice.hidden = false;
+  if (!error) noticeTimer = setTimeout(() => { notice.hidden = true }, 5000);
+}
+$("#notice button").addEventListener("click", () => { notice.hidden = true });
+for (const button of [$("#choose"), $("#import")]) {
+  button.addEventListener("click", () => $("#files").click());
+}
+$("#files").addEventListener("change", event => {
+  const files = Array.from(event.target.files);
+  event.target.value = "";
+  replaceCharts(files);
+});
+document.addEventListener("dragover", event => {
+  if (!event.dataTransfer.types.includes("Files")) return;
+  event.preventDefault();
+  if (!$("#colors").open) document.body.classList.add("dragging");
+});
+document.addEventListener("dragleave", event => {
+  if (!event.relatedTarget) document.body.classList.remove("dragging");
+});
+document.addEventListener("drop", event => {
+  event.preventDefault();
+  document.body.classList.remove("dragging");
+  replaceCharts(Array.from(event.dataTransfer.files));
+});
+
+async function replaceCharts(files) {
+  if (!files.length || $("#import").disabled || $("#colors").open) return;
+  $("#import").disabled = $("#choose").disabled = true;
+  notify("Reading charts…");
+  try {
+    const imported = await importCharts(files, library);
+    // Validate the entire selection before replacing the one saved timeline.
+    let saved = true;
+    try { saveImport(localStorage, storageKey, imported) }
+    catch { saved = false }
+    showTimeline(imported);
+    const type = artistsOnly ? "artist" : "song";
+    const summary = [`Loaded ${count} ${type} chart${count === 1 ? "" : "s"}.`];
+    if (imported.skipped) {
+      summary.push(`Skipped ${imported.skipped} companion file${imported.skipped === 1 ? "" : "s"}.`);
+    }
+    if (weeks.some(week => week.gap)) summary.push("Gold rings mark gaps in the selected dates.");
+    if (!saved) summary.push("This browser couldn't save the import. It will last only in this tab.");
+    notify(summary.join(" "), !saved);
+  } catch (error) {
+    notify(error.message, true);
+  } finally {
+    $("#import").disabled = $("#choose").disabled = false;
+  }
+}
+
+function openPlayer() {
+  let saved, warning;
+  try { saved = readImport(localStorage.getItem(storageKey), library) }
+  catch { warning = "This browser couldn't load the saved chart. You can import the CSVs again." }
+  if (saved) showTimeline(saved);
+  else if (embedded.weeks.length) showTimeline(embedded, false);
+  else {
+    $("#welcome").hidden = false;
+    $("#welcome").append(notice);
+  }
+  embedded = null;
+  if (warning) notify(warning, true);
+}
+openPlayer();
 </script>
 </body>
 </html>
