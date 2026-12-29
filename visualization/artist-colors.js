@@ -26,27 +26,112 @@ function toHex({h, s, v}) {
   }).join("").toUpperCase();
 }
 
-// Read embedded cover JPEGs directly. Remote artist photos require screen sampling.
-function sampleChartColor(x, y) {
+// Map the pointer through the centered object-fit: cover crop. Keep original
+// image coordinates so the lens and the saved color use the same JPEG pixel.
+function chartSampleAt(x, y) {
   for (const row of document.querySelectorAll(".song:not([hidden])")) {
     if (Number(row.style.opacity || 1) < 0.5) continue;
     for (const item of row.querySelectorAll(".rank, .cover img")) {
       const box = item.getBoundingClientRect();
       if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) continue;
-      if (item.classList.contains("rank")) return row.style.getPropertyValue("--color");
-      if (!item.src.startsWith("data:image/jpeg;") || !item.naturalWidth) continue;
-      const sample = document.createElement("canvas");
-      sample.width = sample.height = 1;
-      const ctx = sample.getContext("2d");
-      // Reproduce the centered crop from object-fit: cover at the tapped pixel.
+      if (item.classList.contains("rank")) return {box, color: row.style.getPropertyValue("--color")};
+      // Remote artist photos require the system screen picker.
+      if (!item.src.startsWith("data:image/jpeg;") || !item.naturalWidth || !item.naturalHeight) continue;
       const scale = Math.max(box.width / item.naturalWidth, box.height / item.naturalHeight);
       const left = box.left + (box.width - item.naturalWidth * scale) / 2;
       const top = box.top + (box.height - item.naturalHeight * scale) / 2;
-      ctx.drawImage(item, left - x, top - y, item.naturalWidth * scale, item.naturalHeight * scale);
-      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-      return "#" + [r, g, b].map(c => c.toString(16).padStart(2, "0")).join("");
+      return {box, image: item, x: Math.floor((x - left) / scale), y: Math.floor((y - top) / scale)};
     }
   }
+}
+
+function drawSample(ctx, {image, x, y}) {
+  const size = ctx.canvas.width;
+  const center = Math.floor(size / 2);
+  ctx.clearRect(0, 0, size, size);
+  ctx.drawImage(image, center - x, center - y);
+  const [r, g, b] = ctx.getImageData(center, center, 1, 1).data;
+  return "#" + [r, g, b].map(c => c.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+function setupMagnifier(sampler, setHex) {
+  const lens = $("#sample-lens");
+  const zoom = $("#sample-zoom");
+  const ctx = zoom.querySelector("canvas").getContext("2d", {willReadFrequently: true});
+  const readout = $("#sample-value");
+  const controls = sampler.querySelector(".menu-row");
+  let sample, pointerX, pointerY;
+
+  function hide() {
+    sample = null;
+    lens.hidden = true;
+  }
+  function render() {
+    zoom.hidden = !sample.image;
+    if (sample.image) sample.color = drawSample(ctx, sample);
+    readout.textContent = sample.color;
+    lens.style.setProperty("--sample", sample.color);
+    lens.hidden = false;
+  }
+  function preview(event) {
+    if (!event.isPrimary) return;
+    if (event.target !== sampler) return hide();
+    const {clientX: x, clientY: y} = event;
+    // A click without movement must keep any one-pixel keyboard adjustments.
+    if (sample && x === pointerX && y === pointerY) return;
+    sample = chartSampleAt(x, y);
+    if (!sample) return hide();
+    pointerX = x;
+    pointerY = y;
+    render();
+
+    // Keep the lens off the cover and clear of the sampling controls.
+    const {box} = sample;
+    const w = lens.offsetWidth, h = lens.offsetHeight;
+    const right = sampler.clientWidth - w - 10;
+    const bottom = controls.getBoundingClientRect().top - h - 10;
+    let left = Math.max(x + 36, box.right + 12), top = y - h / 2;
+    if (left > right) left = Math.min(x - 36, box.left - 12) - w;
+    if (left < 10 || event.pointerType === "touch") {
+      left = x - w / 2;
+      const above = Math.min(y - 40, box.top - 12) - h;
+      top = above >= 10 ? above : Math.max(y + 40, box.bottom + 12);
+    }
+    lens.style.left = Math.round(Math.max(10, Math.min(left, right))) + "px";
+    lens.style.top = Math.round(Math.max(10, Math.min(top, bottom))) + "px";
+  }
+  function accept() {
+    if (sample && setHex(sample.color)) sampler.close();
+  }
+  sampler.addEventListener("pointermove", preview);
+  sampler.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0 || event.target !== sampler) return;
+    sampler.setPointerCapture(event.pointerId);
+    preview(event);
+  });
+  sampler.addEventListener("pointerup", event => {
+    if (!event.isPrimary || !sampler.hasPointerCapture(event.pointerId)) return;
+    preview(event);
+    accept();
+  });
+  sampler.addEventListener("keydown", event => {
+    if (event.key === "Tab") hide();
+    if (!sample?.image) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      return accept();
+    }
+    const {image, x, y} = sample;
+    if (event.key === "ArrowLeft") sample.x = Math.max(0, x - 1);
+    else if (event.key === "ArrowRight") sample.x = Math.min(image.naturalWidth - 1, x + 1);
+    else if (event.key === "ArrowUp") sample.y = Math.max(0, y - 1);
+    else if (event.key === "ArrowDown") sample.y = Math.min(image.naturalHeight - 1, y + 1);
+    else return;
+    event.preventDefault();
+    render();
+  });
+  for (const event of ["pointerleave", "pointercancel", "close"]) sampler.addEventListener(event, hide);
+  window.addEventListener("resize", hide);
 }
 
 function createColorMenu(repaint) {
@@ -151,16 +236,15 @@ function createColorMenu(repaint) {
   // both the dialog and its backdrop so the underlying pixels stay true.
   $("#eyedropper").addEventListener("click", () => {
     screenPicker.hidden = typeof window.EyeDropper !== "function";
-    $("#sample-tip").textContent = $(".song:not([hidden]) .cover img[src^='data:image/jpeg;']") ?
-      "Pick a color from a cover or rank." : "Pick a color from a rank.";
+    const hasCovers = !!$(".song:not([hidden]) .cover img[src^='data:image/jpeg;']");
+    $("#sample-tip").textContent = hasCovers ? "Pick a color from a cover or rank." : "Pick a color from a rank.";
+    $("#sample-hint").hidden = !hasCovers;
+    $("#sample-hint").textContent = matchMedia("(pointer: coarse)").matches ?
+      "Drag to preview · Release to pick" : "Arrow keys to refine · Enter to pick";
     sampler.showModal();
     dialog.classList.add("sampling");
   });
-  sampler.addEventListener("click", event => {
-    if (event.target !== sampler) return;
-    const color = sampleChartColor(event.clientX, event.clientY);
-    if (color && setHex(color)) sampler.close();
-  });
+  setupMagnifier(sampler, setHex);
   screenPicker.addEventListener("click", async () => {
     const request = new AbortController();
     sampler.addEventListener("close", () => request.abort(), {once: true});

@@ -183,7 +183,7 @@ h1 svg { width: 1.08em; color: var(--accent) }
   position: relative;
 }
 .chart.with-artwork { grid-template-columns: minmax(0, 1fr) max(48%, 415px) }
-canvas {
+.chart canvas {
   display: block;
   width: calc(100% + var(--badge) / 2);
   height: 100%;
@@ -557,10 +557,56 @@ dialog button { font-size: 14px; padding: 10px 12px; border-radius: 10px; font-w
   background: transparent;
   box-shadow: none;
   cursor: crosshair;
+  touch-action: none;
+  user-select: none;
 }
 #sample-chart::backdrop { background: transparent }
 #sample-chart[open] { display: flex; align-items: flex-end }
 body:has(#sample-chart[open]) footer { visibility: hidden }
+#sample-lens {
+  position: fixed;
+  pointer-events: none;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  filter: drop-shadow(0 4px 12px #000b);
+}
+#sample-zoom {
+  position: relative;
+  width: 164px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #171723;
+  box-shadow: 0 0 0 2px white, 0 0 0 4px #0a0a13c9;
+}
+#sample-zoom canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated }
+#sample-zoom svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 0 1px black);
+}
+#sample-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  background: #171723;
+  border: 1px solid #ffffff47;
+  border-radius: 18px;
+  font: 600 14px ui-monospace, monospace;
+}
+#sample-value::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sample);
+  box-shadow: inset 0 0 0 1px #ffffff50;
+}
 #sample-chart .menu-row {
   margin: 0 auto 3svh;
   width: fit-content;
@@ -577,6 +623,7 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
 }
 #sample-screen { background: #ffffff14; white-space: nowrap }
 #sample-cancel { color: #ff8296 }
+#sample-hint { display: block; font-size: 12px; color: #c9c9de; margin-top: 2px }
 #reset-color { padding-inline: 6px; white-space: nowrap }
 #reset-color::before {
   display: inline-block;
@@ -599,6 +646,7 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
   .chart, .chart.with-artwork { grid-template-columns: minmax(0, 1fr) max(55%, 330px) }
 }
 @media (max-width: 600px) {
+  #sample-zoom { width: 123px }
   #sample-chart .menu-row { margin-bottom: 0; padding: 8px }
   .privacy { display: none }
   #photo-option { font-size: 0.875rem }
@@ -844,9 +892,22 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
   <p id="color-status" role="status"></p>
   <p id="color-result" role="status"></p>
 </dialog>
-<dialog id="sample-chart" aria-labelledby="sample-tip">
+<dialog id="sample-chart" aria-labelledby="sample-tip" aria-describedby="sample-hint">
+  <div id="sample-lens" hidden>
+    <div id="sample-zoom" aria-hidden="true">
+      <canvas width="41" height="41"></canvas>
+      <svg viewBox="0 0 40 40" fill="none" stroke="white" stroke-width="2">
+        <path d="M20 2v10m0 16v10M2 20h10m16 0h10M16 16h8v8h-8z" stroke="black" stroke-width="4"/>
+        <path d="M20 2v10m0 16v10M2 20h10m16 0h10M16 16h8v8h-8z"/>
+      </svg>
+    </div>
+    <span id="sample-value"></span>
+  </div>
   <div class="menu-row">
-    <span id="sample-tip" role="status"></span>
+    <div>
+      <span id="sample-tip" role="status"></span>
+      <small id="sample-hint"></small>
+    </div>
     <button id="sample-screen" hidden>Pick from screen</button>
     <button id="sample-cancel">Cancel</button>
   </div>
@@ -881,7 +942,7 @@ let weeks, leadArtists, first, last, count, byId, ticks, unit, artistsOnly, play
 const range = $("#week");
 const play = $("#play");
 const notice = $("#notice");
-const canvas = $("canvas");
+const canvas = $(".chart canvas");
 const ctx = canvas.getContext("2d");
 const pad = n => String(n).padStart(2, "0");
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));

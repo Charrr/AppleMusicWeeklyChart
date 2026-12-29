@@ -36,24 +36,46 @@ test("the eyedropper copies visible rank colors and samples only embedded cover 
   const image = {classList: {contains: () => false}, getBoundingClientRect: () => box(50),
     naturalWidth: 160, naturalHeight: 80, src: "https://example.com/portrait.jpg"};
   const row = {style: {opacity: "1", getPropertyValue: () => "#431ABC"}, querySelectorAll: () => [badge, image]};
-  let crop;
-  const context = {
-    drawImage: (...args) => { crop = args },
-    getImageData: () => ({data: [0, 7, 255, 255]})
-  };
-  p.document = {
-    querySelectorAll: () => [row],
-    createElement: () => ({getContext: () => context})
-  };
-  assert.equal(p.sampleChartColor(20, 30), "#431ABC");
-  assert.equal(p.sampleChartColor(45, 30), undefined);
-  assert.equal(p.sampleChartColor(70, 30), undefined);
-  assert.equal(crop, undefined);
+  p.document = {querySelectorAll: () => [row]};
+  assert.equal(p.chartSampleAt(20, 30).color, "#431ABC");
+  assert.equal(p.chartSampleAt(45, 30), undefined);
+  assert.equal(p.chartSampleAt(70, 30), undefined);
   image.src = "data:image/jpeg;base64,/9j/AAAA";
-  assert.equal(p.sampleChartColor(70, 30), "#0007ff");
-  assert.deepEqual(crop, [image, -40, -20, 80, 40]);
+  // The wide source is center-cropped to a square. The visible left edge
+  // starts at source pixel 40, not the edge of the original JPEG.
+  const point = (x, y) => {
+    const sample = p.chartSampleAt(x, y);
+    assert.equal(sample.image, image);
+    return [sample.x, sample.y];
+  };
+  assert.deepEqual(point(50, 10), [40, 0]);
+  assert.deepEqual(point(70, 30), [80, 40]);
+  assert.deepEqual(point(89.9, 49.9), [119, 79]);
+  assert.equal(p.chartSampleAt(90, 30), undefined);
+  image.naturalWidth = 80;
+  image.naturalHeight = 160;
+  assert.deepEqual(point(50, 10), [0, 40]);
   row.style.opacity = "0";
-  assert.equal(p.sampleChartColor(20, 30), undefined);
+  assert.equal(p.chartSampleAt(20, 30), undefined);
+});
+
+test("the magnifier clears old pixels and reads the exact center of the unscaled artwork crop", () => {
+  const p = player();
+  const image = {};
+  const calls = [];
+  const context = {
+    canvas: {width: 41},
+    clearRect: (...args) => calls.push(["clear", ...args]),
+    drawImage: (...args) => calls.push(["draw", ...args]),
+    getImageData: (...args) => {
+      calls.push(["read", ...args]);
+      return {data: [0, 7, 255, 255]};
+    }
+  };
+  assert.equal(p.drawSample(context, {image, x: 80, y: 1}), "#0007FF");
+  assert.deepEqual(calls, [
+    ["clear", 0, 0, 41, 41], ["draw", image, -60, 19], ["read", 20, 20, 1, 1]
+  ]);
 });
 
 test("restores legacy overrides, including absent artists, and round trips a color file", () => {
