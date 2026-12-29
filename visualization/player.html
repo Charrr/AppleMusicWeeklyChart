@@ -185,7 +185,7 @@ h1 svg { width: 1.08em; color: var(--accent) }
 .chart.with-artwork { grid-template-columns: minmax(0, 1fr) max(48%, 415px) }
 .chart canvas {
   display: block;
-  width: calc(100% + var(--badge) / 2);
+  width: calc(100% + var(--badge) / 2 + var(--label-room, 0px));
   height: 100%;
   grid-row: 1 / 3;
   min-width: 0;
@@ -268,6 +268,7 @@ ol {
 .up { color: #5cdead }
 .down { color: #ff7188 }
 .minutes { font-weight: 620 }
+.inspect { display: none }
 footer { margin-top: clamp(15px, 3.5svh, 44px); gap: clamp(16px, 2.2vw, 48px) }
 .transport { gap: 3px; position: relative }
 button {
@@ -706,35 +707,89 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
   #sample-chart .menu-row { margin-bottom: 0; padding: 8px }
   .privacy { display: none }
   #photo-option { font-size: 0.875rem }
+  #welcome #photo-option { white-space: normal; text-wrap: balance }
   .heading #photo-option { margin-left: 0.7em; gap: 5px }
   .heading #photo-option .long { display: none }
   :root {
-    --columns: var(--badge) minmax(0, 1fr) 40px 42px;
-    --badge: 25px;
-    --cover: min(9vw, var(--row) * 0.77);
-    --inset: 7px;
-    --type: 14px;
-    --row: clamp(38px, 8.6svh - 18px, 62px);
+    --row: max(44px, 6.5svh);
+    --captions: clamp(22px, 4svh, 36px);
+    --badge: 24px;
+    --cover: min(10vw, var(--row) - 32px);
+    --inset: 9px;
+    --type: 12.5px;
+    --columns: var(--badge) var(--inset) minmax(0, 1fr) max-content max-content;
   }
-  .chart { grid-template-columns: 31% minmax(0, 1fr) }
-  .chart.with-artwork { grid-template-columns: 26% minmax(0, 1fr) }
-  .caption { letter-spacing: 0.025em }
-  .fields > :first-child { font-size: 0 }
-  .fields > :first-child::after { content: "#"; font-size: 12px }
-  .fields > :last-child { font-size: 0 }
-  .fields > :last-child::after { content: attr(data-short); font-size: 10px }
-  h1 { font-size: clamp(17px, 5vw, 24px) }
-  .date time { font-size: clamp(13px, 3.8vw, 20px) }
-  footer { flex-wrap: wrap; justify-content: space-between; gap: 4px; padding-bottom: 15px }
-  .timeline { flex: 0 0 100%; --knob: 21px; order: 1 }
+  main { padding: 8px 12px }
+  header { height: clamp(56px, 9.2svh, 80px); margin-bottom: 0 }
+  h1 { font-size: clamp(17px, 5.4vw, 24px) }
+  .date time { font-size: clamp(13px, 3.8vw, 20px); white-space: nowrap }
+  header:has(#selection:not([hidden])) > :not(#selection) { display: none }
+  #selection { width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; --cover: 40px }
+  #selection .details { flex: 1; max-height: 100%; overflow: auto; overflow-wrap: anywhere; font-size: 13px }
+  #selection .details span { display: block; color: var(--muted); font-size: 11px }
+  #dismiss-selection { flex: none; width: 44px; height: 44px; font-size: 22px }
+
+  /* The graph's 65% includes the entire badge. Leave room to center the
+     last date over it without extending the curves beyond its center. */
+  .chart, .chart.with-artwork {
+    grid-template-columns: calc(65% - var(--badge)) minmax(0, 1fr);
+    --label-room: 20px;
+  }
+  .fields { display: none }
+  ol { grid-area: 2 / 2 }
+  .song {
+    grid-template-rows: auto auto;
+    align-content: center;
+    row-gap: 1px;
+  }
+  .rank { grid-area: 1 / 1 / 3 / 2; position: relative; font-size: 13px }
+  .rank::after { content: ""; position: absolute; inset: -10px -7px -10px -14px }
+  .credit { display: contents }
+  .credit .cover { grid-area: 1 / 3; width: var(--cover) }
+  .credit .details { grid-area: 2 / 3 / 3 / -1 }
+  .credit b { line-height: 14px }
+  .credit span { margin-top: 0; font-size: 11px; line-height: 12px }
+  .move { grid-area: 1 / 4; font-size: 10.5px; letter-spacing: 0; margin-right: 3px }
+  .move .amount { display: none }
+  .minutes { grid-area: 1 / 5; font-size: 9.5px; font-weight: 520; color: #c0bed2 }
+  .minutes::after { content: attr(data-unit); margin-left: 2px; font-size: 9px; color: var(--muted) }
+  .inspect {
+    display: block;
+    position: absolute;
+    inset: 0 0 0 calc(var(--badge) + var(--inset));
+    border-radius: 5px;
+  }
+  .inspect:focus-visible { outline-offset: -2px }
+  .song:has(.inspect[aria-pressed="true"]) {
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color) 12%, transparent), transparent);
+  }
+  .artist-chart .cover a { z-index: 1 }
+  footer {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 4px;
+    margin-top: clamp(16px, 5svh, 46px);
+  }
+  .timeline { flex: 0 0 100%; --knob: 16px; order: -1 }
+  .ends { top: auto; bottom: 100% }
   .transport { gap: 4px }
   .transport > button, #play { width: 44px }
   #week { height: 44px }
   #colors { margin: auto; max-width: none; padding: 16px }
   #speed { margin-left: 2px; height: 38px }
   #artist, #hex { font-size: 16px }
-  label { font-size: 13px }
-  .move { font-size: 10px; letter-spacing: 0 }
+  label { font-size: 12px }
+}
+@media (max-width: 600px) and (max-height: 715px) {
+  :root {
+    --cover: calc(var(--row) - 28px);
+    --captions: 22px;
+  }
+  main { padding-block: 4px }
+  header { height: 56px }
+  .song { row-gap: 0 }
+  .credit b { line-height: 13px }
+  footer { margin-top: 18px }
 }
 @media (max-width: 420px) {
   #unit { display: none }
@@ -746,6 +801,10 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
   #hex { width: 5em }
 }
 @media (max-width: 350px) {
+  :root { --inset: 7px; --badge: 22px; --type: 12px }
+  #welcome { padding-inline: 14px }
+  .tools button { padding-inline: 8px; gap: 4px }
+  .move, .minutes { font-size: 9px }
   .wordmark svg { display: none }
   .heading #photo-option { font-size: 0.8rem; margin-left: 0.4em }
   .transport { gap: 0 }
@@ -833,11 +892,16 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
       <span id="brand">__BRAND__</span>
     </div>
     <div class="date"><span class="caption">__ENDING__</span><time aria-live="polite"></time></div>
+    <div id="selection" hidden>
+      <div class="cover"></div>
+      <div class="details" aria-live="polite"><b></b><span></span></div>
+      <button id="dismiss-selection" aria-label="Clear selection">×</button>
+    </div>
   </header>
   <section class="chart" aria-label="Top songs by listening time">
     <canvas aria-hidden="true"></canvas>
     <div class="fields caption" aria-hidden="true">
-      <span>Rank</span><span id="credit-label">Song / Artist</span><span>Move</span><span id="metric" data-short="Min">Minutes</span>
+      <span>Rank</span><span id="credit-label">Song / Artist</span><span>Move</span><span id="metric">Minutes</span>
     </div>
     <ol aria-label="This week"></ol>
     <div id="notice" hidden>
@@ -1026,6 +1090,7 @@ const play = $("#play");
 const notice = $("#notice");
 const canvas = $(".chart canvas");
 const ctx = canvas.getContext("2d");
+const selection = $("#selection");
 const pad = n => String(n).padStart(2, "0");
 const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const smooth = n => n * n * (3 - 2 * n);
@@ -1035,7 +1100,9 @@ let playing = false;
 let frame;
 let scrub = null;
 let highlighted = null;
-let width, rowHeight, topMargin, left, step;
+let selected = null;
+let compact = false;
+let width, rowHeight, topMargin, left, step, intervals;
 
 let rows = [];
 function makeRow() {
@@ -1045,11 +1112,17 @@ function makeRow() {
   li.innerHTML = '<button class="rank" aria-haspopup="dialog"></button><div class="credit">' +
     '<div class="cover"><img alt="" draggable="false"></div>' +
     '<div class="details"><b></b><span></span></div></div>' +
-    '<span class="move"></span><span class="minutes"></span>';
+    '<span class="move"></span><span class="minutes"></span>' +
+    '<button class="inspect" aria-pressed="false" aria-controls="selection"></button>';
   li.querySelector("img").onerror = event => event.target.removeAttribute("src");
   li.firstChild.addEventListener("click", () => editColors(displayed.get(li)));
+  li.lastChild.addEventListener("click", () => {
+    const song = displayed.get(li);
+    selectSong(selected?.id === song.id ? null : song);
+    draw(position);
+  });
   li.addEventListener("pointerenter", event => {
-    if (playing || $("#colors").open || event.pointerType === "touch") return;
+    if (compact || playing || $("#colors").open || event.pointerType === "touch") return;
     highlighted = displayed.get(li).id;
     draw(position);
   });
@@ -1060,11 +1133,47 @@ function makeRow() {
 }
 
 function showDate(index) {
-  $("time").textContent = weeks[index].heading;
+  $("time").textContent = dateHeading(index);
   $("time").dateTime = weeks[index].date.replaceAll(".", "-");
 }
 
+function dateHeading(index) {
+  const {heading} = weeks[index];
+  return compact ? heading.replace(/^([A-Za-z]{3})[a-z]+ /, "$1 ") : heading;
+}
+
 const displayed = new WeakMap();
+function selectSong(song) {
+  selected = song;
+  selection.hidden = !song;
+  for (const row of rows) {
+    row.lastChild.setAttribute("aria-pressed", !!song && displayed.get(row)?.id === song.id);
+  }
+  if (!song) return;
+  selection.classList.toggle("artist-chart", artistsOnly);
+  selection.classList.toggle("with-artwork", artistsOnly || covers.available);
+  selection.style.setProperty("--color", "#" + song.color);
+  const tile = selection.querySelector(".cover");
+  if (artistsOnly) {
+    showPortrait(tile, song.artist);
+  } else {
+    const image = new Image();
+    image.alt = "";
+    image.onerror = () => image.removeAttribute("src");
+    tile.replaceChildren(image);
+    covers.show(image, song);
+  }
+  selection.querySelector("b").textContent = song.title;
+  selection.querySelector("span").textContent = artistsOnly ? "" : song.artist;
+}
+
+$("#dismiss-selection").addEventListener("click", () => {
+  const active = $(".song:not([hidden]) .inspect[aria-pressed=true]");
+  selectSong(null);
+  draw(position);
+  active?.focus({preventScroll: true});
+});
+
 function showPortrait(tile, artist) {
   tile.dataset.initials = artistInitials(artist);
   if (portraits) portraits.bind(tile, artist);
@@ -1075,6 +1184,7 @@ function updatePortraits() {
   portraits?.stop();
   portraits = artistsOnly && photos.checked ? createArtistPhotos() : null;
   if (!artistsOnly) return;
+  if (selected) showPortrait(selection.querySelector(".cover"), selected.artist);
   for (const row of rows) {
     const song = displayed.get(row);
     if (song) showPortrait(row.querySelector(".cover"), song.artist);
@@ -1088,6 +1198,7 @@ function refreshCovers() {
     const song = displayed.get(row);
     if (song) covers.show(row.querySelector(".cover img"), song);
   }
+  if (selected) selectSong(selected);
 }
 
 $("#import-covers").addEventListener("click", () => $("#covers-file").click());
@@ -1112,7 +1223,7 @@ function labelSong(row, song) {
   if (previous === song) return;
   displayed.set(row, song);
   const {rank, title, artist, move, minutes} = song;
-  const [badge, credit, delta, time] = row.children;
+  const [badge, credit, delta, time, inspect] = row.children;
   row.classList.toggle("leader", rank === 1);
   badge.textContent = rank;
   badge.title = "Edit color for " + leadArtists[artist].name;
@@ -1129,8 +1240,17 @@ function labelSong(row, song) {
   paintRow(row, song);
   const change = Number(move);
   delta.className = "move " + (change > 0 ? "up" : change < 0 ? "down" : move.toLowerCase());
-  delta.textContent = change > 0 ? "▲ " + change : change < 0 ? "▼ " + -change : change === 0 ? "—" : move;
+  delta.textContent = change > 0 ? "▲" : change < 0 ? "▼" : change === 0 ? "—" : move;
+  if (change) {
+    const amount = document.createElement("span");
+    amount.className = "amount";
+    amount.textContent = " " + Math.abs(change);
+    delta.append(amount);
+  }
   time.textContent = plays ? minutes : minutes.toFixed(1);
+  time.dataset.unit = plays ? "plays" : "min";
+  inspect.setAttribute("aria-label", artistsOnly ? title : title + " — " + artist);
+  inspect.setAttribute("aria-pressed", selected?.id === song.id);
   const status = {NEW: "New entry", RE: "Re-entry", 0: "Unchanged", "—": "No preceding chart"}[move] ||
     (change > 0 ? "Up " + change : "Down " + -change);
   row.setAttribute("aria-label", rank + ". " + row.title + ". " + status);
@@ -1188,17 +1308,25 @@ function showRows(index, x) {
 function resizeGraph() {
   const bounds = canvas.getBoundingClientRect();
   const scale = window.devicePixelRatio || 1;
-  width = bounds.width;
+  const labelRoom = parseFloat(getComputedStyle(canvas).getPropertyValue("--label-room")) || 0;
+  compact = labelRoom > 0;
+  if (compact) highlighted = null;
+  else if (selected) selectSong(null);
+  showDate(current);
+  $(".ends").firstElementChild.textContent = dateHeading(first);
+  $(".ends").lastElementChild.textContent = count > 1 ? dateHeading(last) : "";
+  width = bounds.width - labelRoom;
   rowHeight = $("ol").getBoundingClientRect().height / 10;
   topMargin = bounds.height - 10 * rowHeight;
-  canvas.width = Math.round(width * scale);
+  canvas.width = Math.round(bounds.width * scale);
   canvas.height = Math.round(bounds.height * scale);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineCap = "round";
-  left = width > 240 ? 48 : 17;
-  step = (width - left) / 4;
+  left = !compact && width > 240 ? 48 : 17;
+  intervals = compact ? 3 : 4;
+  step = (width - left) / intervals;
   draw(position);
 }
 
@@ -1227,27 +1355,34 @@ function tail(song, x, entering, weight) {
 }
 
 function draw(position) {
-  ctx.clearRect(0, 0, width, canvas.height);
-  const weight = clamp(step / 34, 1.8, 6);
-  const font = width < 220 ? 10 : clamp(rowHeight * 0.23, 11, 17);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const weight = compact ? 2.5 : clamp(step / 34, 1.8, 6);
+  const font = compact ? 11 : width < 220 ? 10 : clamp(rowHeight * 0.23, 11, 17);
   ctx.font = "600 " + font + "px system-ui";
   ctx.fillStyle = "#a9aabe";
   for (let rank = 1; rank <= 10; rank++) {
     path([left * 0.65, y(rank), width, y(rank)], "#ffffff15", 1);
-    if (width > 240) ctx.fillText(rank, 11, y(rank));
+    if (!compact && width > 240) ctx.fillText(rank, 11, y(rank));
   }
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(left * 0.4, 0, width, canvas.height);
-  ctx.clip();
-  const from = Math.max(0, Math.floor(position) - 4);
+  const from = Math.max(0, Math.floor(position) - intervals);
   const to = Math.ceil(position);
   const column = i => width - (position - i) * step;
   const labelStride = Math.max(1, Math.ceil((font * 3.5 + 6) / step));
   for (let i = from; i <= to; i++) {
     const x = column(i);
-    path([x, topMargin, x, y(10) + rowHeight / 3], "#ffffff10", 1);
+    if (x >= left * 0.4 && x <= width) {
+      path([x, topMargin, x, y(10) + rowHeight / 3], "#ffffff10", 1);
+    }
+    if (compact) {
+      // Pin the nearest date to the badges while the other dates scroll.
+      if (i > current || position - i > intervals || (i !== current && width - x < 32)) continue;
+      const {date} = weeks[i];
+      const label = unit === "Year" ? date.slice(0, 4) : Number(date.slice(5, 7)) + "/" + Number(date.slice(8));
+      ctx.fillStyle = i === current ? "#f9f9ff" : "#b6b5cb";
+      ctx.fillText(label, i === current ? width : x, topMargin / 2);
+      continue;
+    }
     const label = step > 64 || unit === "Year" ? weeks[i].label : weeks[i].date.slice(5).replace(".", "/");
     const half = ctx.measureText(label).width / 2;
     if (i % labelStride === 0) {
@@ -1259,11 +1394,16 @@ function draw(position) {
   }
 
   // Draw the focused track last so it stays visible through crossings.
-  for (const focused of highlighted === null ? [false] : [false, true]) {
-    const include = song => (song.id === highlighted) === focused;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left * 0.4, 0, width - left * 0.4, canvas.height);
+  ctx.clip();
+  const focus = selected?.id ?? highlighted;
+  for (const focused of focus === null ? [false] : [false, true]) {
+    const include = song => (song.id === focus) === focused;
     for (let i = from; i <= to; i++) {
       const x = column(i);
-      ctx.globalAlpha = focused ? 1 : highlighted !== null ? 0.16 : 1 - 0.1 * Math.max(0, position - i);
+      ctx.globalAlpha = focused ? 1 : focus !== null ? 0.16 : 1 - 0.1 * Math.max(0, position - i);
       if (i > 0 && !weeks[i].gap) {
         for (const song of weeks[i - 1].songs) {
           if (!include(song)) continue;
@@ -1287,7 +1427,7 @@ function draw(position) {
     // Draw the week dots above both adjoining segments.
     for (let i = from; i <= position; i++) {
       const x = column(i);
-      ctx.globalAlpha = focused ? 1 : highlighted !== null ? 0.16 : 1 - 0.1 * (position - i);
+      ctx.globalAlpha = focused ? 1 : focus !== null ? 0.16 : 1 - 0.1 * (position - i);
       for (const song of weeks[i].songs) {
         if (!include(song)) continue;
         ctx.beginPath();
@@ -1307,6 +1447,7 @@ function showTimeline(data, imported = true, start) {
   cancelAnimationFrame(frame);
   playing = false;
   scrub = highlighted = null;
+  selectSong(null);
   $("#tip").hidden = true;
   $("#tip").textContent = "";
   $("#welcome").hidden = true;
@@ -1341,7 +1482,6 @@ function showTimeline(data, imported = true, start) {
   $(".chart").classList.toggle("with-artwork", artistsOnly || covers.available);
   $("#credit-label").textContent = artistsOnly ? "Artist" : "Song / Artist";
   $("#metric").textContent = plays ? "Plays" : "Minutes";
-  $("#metric").dataset.short = plays ? "Plays" : "Min";
   $(".chart").setAttribute("aria-label", artistsOnly ? "Top artists by listening time" :
     plays ? "Top songs by play count" : "Top songs by listening time");
   $("ol").setAttribute("aria-label", "This " + unit.toLowerCase());
@@ -1355,8 +1495,6 @@ function showTimeline(data, imported = true, start) {
   range.max = count;
   range.disabled = play.disabled = count === 1;
   $("#count").textContent = pad(count);
-  $(".ends").firstElementChild.textContent = weeks[first].heading;
-  $(".ends").lastElementChild.textContent = count > 1 ? weeks[last].heading : "";
   ticks = weeks.slice(first).map((week, i) => {
     const tick = document.createElement("span");
     tick.className = week.gap ? "tick gap" : "tick";
@@ -1366,7 +1504,6 @@ function showTimeline(data, imported = true, start) {
   $(".rail").replaceChildren(...ticks);
   position = start ?? (first === 0 ? last : first);
   current = Math.round(position);
-  showDate(current);
   resizeGraph();
   updateControls();
   renderAt(position);
@@ -1402,6 +1539,12 @@ function renderAt(value) {
   const dateChanged = current !== active;
   if (dateChanged) {
     current = active;
+    if (selected) {
+      const next = byId[current].get(selected.id);
+      if (!next || next.title !== selected.title || next.artist !== selected.artist || next.cover !== selected.cover) {
+        selectSong(next ?? null);
+      }
+    }
     showDate(current);
   }
   // The thumb can cross a tick without changing the nearest week's label.
@@ -1547,7 +1690,8 @@ $(".more").addEventListener("keydown", event => {
 });
 document.addEventListener("keydown", event => {
   if (!weeks || event.defaultPrevented || $("dialog[open]") || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.key === "ArrowRight" || event.key === "ArrowUp") stepWeek(1);
+  if (event.key === "Escape" && selected) $("#dismiss-selection").click();
+  else if (event.key === "ArrowRight" || event.key === "ArrowUp") stepWeek(1);
   else if (event.key === "ArrowLeft" || event.key === "ArrowDown") stepWeek(-1);
   else if (event.key === "Home") seek(first);
   else if (event.key === "End") seek(last);
