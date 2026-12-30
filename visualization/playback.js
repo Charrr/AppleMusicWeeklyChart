@@ -22,32 +22,26 @@ const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
 const smooth = n => n * n * (3 - 2 * n);
 
 // Only vertical motion pauses. Dates and the playhead advance uniformly.
-// Short quadratic ramps around a steady glide keep the peak speed near
-// the old cubic's 1.5 ranks per interval for a one-rank change.
 const nodePadding = 0.1;
-const ramp = 0.12;
-const travel = 1 - 2 * nodePadding - ramp;
 
 function rankProgress(x) {
-  const t = Math.max(0, Math.min(x, 1 - x) - nodePadding);
-  const distance = t < ramp ? t * t / (2 * ramp) : t - ramp / 2;
-  const fraction = distance / travel;
-  return x < 0.5 ? fraction : 1 - fraction;
+  return smooth(clamp((x - nodePadding) / (1 - 2 * nodePadding), 0, 1));
 }
 
-// Linear x coordinates on each piece let the rank badge follow this path
-// exactly, including the flat section on either side of each date.
+// Equally spaced control points keep x linear in time. The horizontal
+// tangents give exactly smooth(t) in y and meet the holds at zero speed.
+function rankCurve(ctx, from, to, start, end) {
+  const third = (to - from) / 3;
+  ctx.bezierCurveTo(from + third, start, to - third, end, to, end);
+}
+
 function rankPath(ctx, x, step, start, end) {
   const flat = step * nodePadding;
-  const ease = step * ramp;
-  const rise = (end - start) * ramp / (2 * travel);
   const from = x + flat, to = x + step - flat;
   ctx.beginPath();
   ctx.moveTo(x, start);
   ctx.lineTo(from, start);
-  ctx.quadraticCurveTo(from + ease / 2, start, from + ease, start + rise);
-  ctx.lineTo(to - ease, end - rise);
-  ctx.quadraticCurveTo(to - ease / 2, end, to, end);
+  rankCurve(ctx, from, to, start, end);
   ctx.lineTo(x + step, end);
 }
 
@@ -80,7 +74,7 @@ function rowItems({weeks, byId}, index, x) {
       const duration = entering ? 1 - at : at;
       const t = (elapsed - nodePadding) / (duration - nodePadding);
       if (t >= 1) continue;
-      const rank = song.rank + drop(song.rank, entering) * t * t;
+      const rank = song.rank + drop(song.rank, entering) * smooth(t);
       items.push({song, rank, opacity: 1 - smooth(clamp((t - 0.77) / 0.23, 0, 1))});
     }
   }

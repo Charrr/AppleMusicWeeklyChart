@@ -56,16 +56,22 @@ private let step: CGFloat = 213
 private let rowSpacing: CGFloat = 82
 private func row(_ rank: Int) -> CGFloat { 222 + CGFloat(rank - 1) * rowSpacing }
 
-// Keep the same flat sections, acceleration and glide as playback.js.
+// Match the flat sections and cubic easing in playback.js.
 private let nodePadding: CGFloat = 0.1
-private let ramp: CGFloat = 0.12
-private let travel = 1 - 2 * nodePadding - ramp
 
 private func rankProgress(_ x: CGFloat) -> CGFloat {
-    let t = max(0, min(x, 1 - x) - nodePadding)
-    let distance = t < ramp ? t * t / (2 * ramp) : t - ramp / 2
-    let fraction = distance / travel
-    return x < 0.5 ? fraction : 1 - fraction
+    smooth((x - nodePadding) / (1 - 2 * nodePadding))
+}
+
+private func rankPath(_ x: CGFloat, from: CGFloat, to: CGFloat, start: CGFloat, end: CGFloat) -> CGMutablePath {
+    let third = (to - from) / 3
+    let path = CGMutablePath()
+    path.move(to: CGPoint(x: x, y: start))
+    path.addLine(to: CGPoint(x: from, y: start))
+    path.addCurve(to: CGPoint(x: to, y: end),
+                  control1: CGPoint(x: from + third, y: start),
+                  control2: CGPoint(x: to - third, y: end))
+    return path
 }
 
 // Layout is in 1920 × 1080 points, measured from the top left.
@@ -185,16 +191,7 @@ struct Chart {
             guard let dest = next[song.id] else { continue }
             let start = row(song.rank), end = row(dest.rank)
             let from = x + step * nodePadding, to = x + step * (1 - nodePadding)
-            let ease = step * ramp
-            let rise = (end - start) * ramp / (2 * travel)
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: x, y: start))
-            path.addLine(to: CGPoint(x: from, y: start))
-            path.addQuadCurve(to: CGPoint(x: from + ease, y: start + rise),
-                              control: CGPoint(x: from + ease / 2, y: start))
-            path.addLine(to: CGPoint(x: to - ease, y: end - rise))
-            path.addQuadCurve(to: CGPoint(x: to, y: end),
-                              control: CGPoint(x: to - ease / 2, y: end))
+            let path = rankPath(x, from: from, to: to, start: start, end: end)
             path.addLine(to: CGPoint(x: x + step, y: end))
             stroke(path, tint(song))
         }
@@ -216,10 +213,7 @@ struct Chart {
         let dy = drop(song.rank, entering: entering)
         let color = tint(song)
         ctx.saveGState()
-        ctx.move(to: CGPoint(x: x, y: y))
-        ctx.addLine(to: CGPoint(x: flat, y: y))
-        ctx.addQuadCurve(to: CGPoint(x: x + dx, y: y + dy),
-                         control: CGPoint(x: (flat + x + dx) / 2, y: y))
+        ctx.addPath(rankPath(x, from: flat, to: x + dx, start: y, end: y + dy))
         ctx.setLineWidth(5.5)
         ctx.replacePathWithStrokedPath()
         ctx.clip()
@@ -292,7 +286,7 @@ struct Chart {
             let t = max(0, elapsed - nodePadding) / (duration - nodePadding)
             guard t < 1 else { return }
             let opacity = 1 - smooth((t - 0.77) / 0.23)
-            let height = row(song.rank) + drop(song.rank, entering: entering) * t * t
+            let height = row(song.rank) + drop(song.rank, entering: entering) * smooth(t)
             items.append(Marker(song: song, y: height, opacity: opacity, rankOpacity: 1))
         }
         for song in before.songs where next[song.id] == nil { addTail(song, entering: false) }

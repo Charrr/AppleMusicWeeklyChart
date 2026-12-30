@@ -1359,7 +1359,7 @@ function paintGraph(ctx, {weeks, byId, unit, width, rowHeight, compact, topMargi
     ctx.beginPath();
     ctx.moveTo(x, height);
     ctx.lineTo(flat, height);
-    ctx.quadraticCurveTo((flat + x + dx) / 2, height, x + dx, height + dy);
+    rankCurve(ctx, flat, x + dx, height, height + dy);
     stroke(gradient, weight);
   }
 

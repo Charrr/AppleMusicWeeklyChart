@@ -56,35 +56,39 @@ test("ranks settle before and after each date, including entries, exits and gaps
   assert.ok(rows(0, 0.85).find(item => item.song.id === "e").rank > 2);
 });
 
-test("drawn trails and moving ranks agree through both flat sections, ramps and glide", () => {
+test("rank trails follow one cubic between the two 10% holds", () => {
   const {rankProgress, rankPath} = player();
-  let x, y;
-  const check = (endX, endY, controlY) => {
-    for (let i = 0; i <= 20; i++) {
-      const t = i / 20;
-      const time = (x + (endX - x) * t) / 100;
-      const height = controlY === undefined ? y + (endY - y) * t :
-        (1 - t) ** 2 * y + 2 * t * (1 - t) * controlY + t ** 2 * endY;
-      assert.ok(Math.abs(height - (9 - 8 * rankProgress(time))) < 1e-10);
-    }
-    x = endX;
-    y = endY;
-  };
+  const path = [];
   rankPath({
     beginPath() {},
-    moveTo(a, b) { x = a; y = b },
-    lineTo: check,
-    quadraticCurveTo(cx, cy, a, b) {
-      assert.equal(cx, (x + a) / 2);
-      check(a, b, cy);
-    }
-  }, 0, 100, 9, 1);
-  assert.equal(x, 100);
-  assert.equal(y, 1);
-  for (let i = 1; i <= 1000; i++) {
-    const delta = rankProgress(i / 1000) - rankProgress((i - 1) / 1000);
-    assert.ok(delta >= 0 && delta <= 1.5 / 1000);
+    moveTo: (...point) => path.push(point),
+    lineTo: (...point) => path.push(point),
+    bezierCurveTo: (...points) => path.push(points)
+  }, 0, 150, 9, 1);
+  assert.deepEqual(path, [[0, 9], [15, 9], [55, 9, 95, 1, 135, 1], [150, 1]]);
+
+  // Evaluate the drawn Bézier independently of the rank interpolation.
+  const [x0, y0] = path[1];
+  const [x1, y1, x2, y2, x3, y3] = path[2];
+  for (let i = 0; i <= 100; i++) {
+    const t = i / 100, u = 1 - t;
+    const cubic = (a, b, c, d) => u ** 3 * a + 3 * u ** 2 * t * b + 3 * u * t ** 2 * c + t ** 3 * d;
+    const time = cubic(x0, x1, x2, x3) / 150;
+    assert.ok(Math.abs(cubic(y0, y1, y2, y3) - (9 - 8 * rankProgress(time))) < 1e-10);
   }
+  for (const [time, expected] of [[0, 0], [0.1, 0], [0.3, 0.15625], [0.5, 0.5], [0.7, 0.84375], [0.9, 1], [1, 1]]) {
+    assert.ok(Math.abs(rankProgress(time) - expected) < 1e-10);
+  }
+});
+
+test("exit and entry tails ease along the same cubic in opposite directions", () => {
+  const {rowItems} = player();
+  const weeks = ["out", "in"].map(id => ({songs: [{id, rank: 1}]}));
+  const byId = weeks.map(week => new Map(week.songs.map(song => [song.id, song])));
+  const rank = x => rowItems({weeks, byId}, 0, x)[0].rank;
+  // Rank one changes hands at 0.32. Sample halfway along each moving tail.
+  assert.ok(Math.abs(rank(0.21) - (1 + 0.38 / 2)) < 1e-10);
+  assert.ok(Math.abs(rank(0.61) - (1 + 0.56 / 2)) < 1e-10);
 });
 
 test("speed is the number of dates per second, including at the limits", () => {
