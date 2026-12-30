@@ -85,6 +85,33 @@ test("rolling files advance weekly, skip companion artists, and break at missing
   assert.equal(result.weeks[2].songs[0].move, "—");
 });
 
+test("the header follows each rolling window, including saved dates across New Year", async () => {
+  const song = dates => file("SongChart_" + dates + ".csv", header + "a,3,10,Artist - Song");
+  const chart = await load(song("2026.12.25_2026.11.27"), song("2027.01.01_2026.12.04"));
+  const [dec, jan] = chart.weeks;
+  assert.deepEqual({...player.chartDates(dec, chart, false)},
+    {start: "2026.11.27", from: "November 27", to: "December 25, 2026"});
+  assert.deepEqual({...player.chartDates(dec, chart, true)},
+    {start: "2026.11.27", from: "Nov 27", to: "Dec 25, 2026"});
+  assert.equal(jan.start, "2026.12.04");
+  const legacy = JSON.parse(JSON.stringify(chart.source));
+  for (const week of legacy.weeks) delete week.start;
+  const saved = player.readImport(JSON.stringify(legacy), library);
+  assert.deepEqual({...player.chartDates(saved.weeks[1], saved.source, true)},
+    {start: "2026.12.04", from: "Dec 4, 2026", to: "Jan 1, 2027"});
+  assert.equal(player.chartStart({date: "2024.03.07"}, {windowWeeks: 1}), "2024.02.29");
+});
+
+test("a partial month keeps its exact start through saving and reopening", async () => {
+  const partial = await load(file("ArtistChart_2026.02.01_2026.01.05.csv", "11,A"),
+    file("ArtistChart_2026.03.01_2026.02.01.csv", "10,A"));
+  const restored = player.readImport(JSON.stringify(partial.source), library);
+  assert.equal(restored.unit, "Month");
+  assert.equal(player.chartDates(restored.weeks[0], restored.source, false).from, "January 5");
+  assert.equal(player.chartStart({date: "2026.01.01"}, {unit: "Month"}), "2025.12.01");
+  assert.equal(player.chartStart({date: "2025.01.01"}, {unit: "Year"}), "2024.01.01");
+});
+
 test("reads both artist layouts, monthly dates and legacy play counts", async () => {
   const artists = await load(file("ArtistChart_2026.02.01_2026.01.01.csv", "One,13.50"),
     file("ArtistChart_2026.03.01_2026.02.01.csv", "10.8,One"));
@@ -222,7 +249,8 @@ test("reopening a shorter import retains only its dates, artists and movement hi
   await replace(week(3, "a"), week(2, "ba"));
   const chart = reopen();
   assert.equal(saved.size, 1);
-  assert.doesNotMatch(saved.get("latest"), /Old artist|Old title|2026\.01\.09|2026\.01\.16/);
+  assert.doesNotMatch(saved.get("latest"), /Old artist|Old title|2026\.01\.09|"date":"2026\.01\.16"/);
+  assert.equal(chart.weeks[0].start, "2026.01.16");
   assert.equal(chart.first, 0);
   assert.deepEqual(Array.from(chart.weeks, w => w.date), dates.slice(3, 5));
   assert.deepEqual(Object.keys(chart.leadArtists), ["Artist"]);

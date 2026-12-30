@@ -66,7 +66,9 @@ function videoScene() {
   const header = Math.max(48, heading * 1.9);
   return {
     ...structuredClone(graph), artistsOnly, plays, first, last,
-    title: $("main h1").lastChild.textContent, heading, header, footer,
+    title: $("main h1").textContent.trim(), heading, header, footer,
+    dates: weeks.map(week => chartDates(week, activeSource, compact)),
+    dateSize: size($(".date")),
     viewWidth: document.documentElement.clientWidth, viewHeight: window.innerHeight,
     left: chart.left, right: chart.right, badge, cover, type: size(sample),
     inset: parseFloat(getComputedStyle($("#credit-label")).paddingLeft),
@@ -205,10 +207,23 @@ function videoPainter(canvas, scene, images) {
       ctx.lineTo(x, center + heading * height / 2);
       ctx.stroke();
     });
-    const date = formatHeading(weeks[current], compact);
-    text(date, right, center, heading * 0.74, 700, ink, "right");
     const titleX = left + 1.4 * heading;
-    text(scene.title, titleX, center, heading, 750, ink, "left", right - titleX - ctx.measureText(date).width - 8);
+    ctx.letterSpacing = -0.05 * heading + "px";
+    text(scene.title, titleX, center, heading, 750, ink);
+    const room = right - titleX - ctx.measureText(scene.title).width - 8;
+    const {from, to} = scene.dates[current];
+    const date = from + " – " + to;
+    ctx.font = "700 " + scene.dateSize + "px system-ui";
+    ctx.letterSpacing = -0.035 * scene.dateSize + "px";
+    ctx.textAlign = "right";
+    // Break long ranges at the dash, as in the compact player at New Year.
+    if (ctx.measureText(date).width > room) {
+      ctx.fillText(from + " –", right, center - scene.dateSize * 0.58, room);
+      ctx.fillText(to, right, center + scene.dateSize * 0.58, room);
+    } else {
+      ctx.fillText(date, right, center);
+    }
+    ctx.letterSpacing = "0px";
     ctx.save();
     ctx.translate(left, 0);
     paintGraph(ctx, scene, position);

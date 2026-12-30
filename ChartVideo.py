@@ -98,9 +98,6 @@ def write_player(timeline, output, duplicates=None, *, catalog=None):
     template = template.replace("__ARTIST_PHOTOS__", (sources / "artist-photos.js").read_text(encoding="utf-8"))
     template = template.replace("__SONG_COVERS__", (sources / "song-covers.js").read_text(encoding="utf-8"))
     template = template.replace("__COLOR_STORE__", (sources / "color-store.js").read_text(encoding="utf-8"))
-    template = template.replace("__CHART_TITLE__", timeline["title"])
-    template = template.replace("__BRAND__", "Charlie’s Apple Music" if timeline["weeks"] else "Chart Player")
-    template = template.replace("__ENDING__", "Week ending" if timeline["windowWeeks"] == 1 else "Period ending")
     # Use the same lead-artist rules for the menu and the default colors.
     credits = dict.fromkeys(song["artist"] for week in timeline["weeks"] for song in week["songs"])
     leads = {name: dict(key=first_artist_key(name), name=first_artist_name(name)) for name in credits}

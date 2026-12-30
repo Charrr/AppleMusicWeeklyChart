@@ -72,7 +72,9 @@ python3 ChartVideo.py --interactive --start 2026.03.01 --end 2026.05.31
 
 Open the resulting `WorkingFolder/Visualization/Top10_FIRST_LAST.html` in a browser. The file includes the chart data and works offline. On first use, the full archive opens on the latest week, and a clip with earlier history opens on its first week.
 
-Drag the slider to move smoothly in either direction. Release it anywhere between weeks and press Play to continue from that exact point. The week number and date show the nearest chart. Use the left and right arrow keys to step through individual weeks and Home and End to jump to either end. Playing from the last week restarts the chart. On wide screens, hover over a song while paused to highlight its trail.
+The **Charrrrbard Hot 10** header shows the selected chart’s start and end dates. Narrow windows use short month names. The timeline still marks charts by their ending dates.
+
+Drag the slider to move smoothly in either direction. Release it anywhere between weeks and press Play to continue from that exact point. The week number and date range follow the nearest chart. Use the left and right arrow keys to step through individual weeks and Home and End to jump to either end. Playing from the last week restarts the chart. On wide screens, hover over a song while paused to highlight its trail.
 
 Each rank stays level for the last 10% of the interval before a date and the first 10% after it. At **×1** that gives you 0.2 seconds to read the chart at each date. The timeline keeps scrolling at the selected speed. The same motion applies when scrubbing and in exported videos.
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__CHART_TITLE__</title>
+<title>Chart Player</title>
 <style>
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -136,9 +136,6 @@ body.dragging::after {
   .privacy { font-size: 0.81rem }
   .format { font-size: 0.875rem }
 }
-@media (max-width: 420px) {
-  .heading:has(#photo-option:not([hidden])) h1 svg { display: none }
-}
 main {
   width: min(100%, 2040px);
   min-width: 0;
@@ -146,7 +143,7 @@ main {
 }
 header, h1, footer, .transport, .heading, .date, .ends { display: flex; align-items: center }
 header, .ends { justify-content: space-between }
-header { margin-bottom: clamp(10px, 2.8svh, 36px) }
+header { gap: 8px; margin-bottom: clamp(10px, 2.8svh, 36px) }
 h1 {
   margin: 0;
   gap: 0.42em;
@@ -155,20 +152,17 @@ h1 {
   letter-spacing: -0.05em;
 }
 h1 svg { width: 1.08em; color: var(--accent) }
-#brand {
-  color: #beb9c9;
-  font-size: clamp(15px, 1.55vw, 29px);
-  letter-spacing: -0.025em;
-  margin-left: 1.25em;
-  padding-left: 1.25em;
-  border-left: 1px solid #ffffff40;
-}
-.date { gap: clamp(15px, 2vw, 40px) }
-.date time {
-  font-size: clamp(21px, min(2.4vw, 4svh), 46px);
+.heading { flex: none; white-space: nowrap }
+.date {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 0.26em;
+  white-space: nowrap;
+  font-size: clamp(17px, min(2.55vw, 4svh), 46px);
   letter-spacing: -0.038em;
   font-weight: 700;
 }
+.date .dash { color: #b4b1c6; font-weight: 550 }
 .caption, label {
   font-size: var(--small);
   text-transform: uppercase;
@@ -710,8 +704,11 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
 #color-status, #color-result { font-size: 14px; color: var(--muted); margin: 5px 0 0; line-height: 1.4 }
 #color-status.error { color: #ff92a4 }
 #color-result:empty { display: none }
+@media (max-width: 960px) {
+  .heading { flex-direction: column; align-items: flex-start; gap: 3px }
+  .heading #photo-option { margin-left: 0; gap: 5px }
+}
 @media (max-width: 840px) {
-  #brand, .date span { display: none }
   #notice { max-width: 100% }
   :root { --columns: var(--badge) minmax(0, 1fr) 52px 63px; --small: 10px }
   .chart, .chart.with-artwork { grid-template-columns: minmax(0, 1fr) max(55%, 330px) }
@@ -722,8 +719,6 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
   .privacy { display: none }
   #photo-option { font-size: 0.875rem }
   #welcome #photo-option { white-space: normal; text-wrap: balance }
-  .heading #photo-option { margin-left: 0.7em; gap: 5px }
-  .heading #photo-option .long { display: none }
   :root {
     --row: max(44px, 6.5svh);
     --captions: clamp(22px, 4svh, 36px);
@@ -735,8 +730,8 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
   }
   main { padding: 8px 12px }
   header { height: clamp(56px, 9.2svh, 80px); margin-bottom: 0 }
-  h1 { font-size: clamp(17px, 5.4vw, 24px) }
-  .date time { font-size: clamp(13px, 3.8vw, 20px); white-space: nowrap }
+  h1 { font-size: clamp(15px, 5.15vw, 24px); gap: 0.33em }
+  .date { font-size: clamp(11.5px, 3.6vw, 20px); letter-spacing: -0.032em; column-gap: 0.21em }
   header:has(#selection:not([hidden])) > :not(#selection) { display: none }
   #selection { width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; --cover: 40px }
   #selection .details { flex: 1; max-height: 100%; overflow: auto; overflow-wrap: anywhere; font-size: 13px }
@@ -820,7 +815,7 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
   .tools button { padding-inline: 8px; gap: 4px }
   .move, .minutes { font-size: 9px }
   .wordmark svg { display: none }
-  .heading #photo-option { font-size: 0.8rem; margin-left: 0.4em }
+  .heading #photo-option { font-size: 0.8rem }
   .transport { gap: 0 }
   #back, #next { width: 34px; height: 44px }
   label[for="week"] { font-size: 12px; letter-spacing: normal }
@@ -893,7 +888,7 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
     Select one or more dated <b>SongChart</b> or <b>ArtistChart</b> CSVs.<br>
     <label id="photo-option" title="Look up artist names on Wikipedia for artist charts">
       <input type="checkbox" id="photos" checked aria-label="Artist photos from Wikipedia">
-      <span><span class="long">Artist </span>Photos<small> · Look up names on Wikipedia</small></span>
+      <span>Artist Photos<small> · Look up names on Wikipedia</small></span>
     </label>
   </div>
 </section>
@@ -902,10 +897,12 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
     <div class="heading">
       <h1><svg viewBox="0 0 62 64" aria-hidden="true">
         <path d="M4 24v16M15 14v36M26 4v56M37 17v30M48 10v44M59 21v22" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
-      </svg>__CHART_TITLE__</h1>
-      <span id="brand">__BRAND__</span>
+      </svg>Charrrrbard Hot 10</h1>
     </div>
-    <div class="date"><span class="caption">__ENDING__</span><time aria-live="polite"></time></div>
+    <div class="date" aria-live="polite" aria-atomic="true">
+      <span><time id="period-start"></time> <span class="dash">–</span></span>
+      <time id="period-end"></time>
+    </div>
     <div id="selection" hidden>
       <div class="cover"></div>
       <div class="details" aria-live="polite"><b></b><span></span></div>
@@ -1164,16 +1161,16 @@ function makeRow() {
 }
 
 function showDate(index) {
-  $("time").textContent = dateHeading(index);
-  $("time").dateTime = weeks[index].date.replaceAll(".", "-");
+  const week = weeks[index];
+  const {start, from, to} = chartDates(week, activeSource, compact);
+  $("#period-start").dateTime = start.replaceAll(".", "-");
+  $("#period-start").textContent = from;
+  $("#period-end").dateTime = week.date.replaceAll(".", "-");
+  $("#period-end").textContent = to;
 }
 
 function dateHeading(index) {
   return formatHeading(weeks[index], compact);
-}
-
-function formatHeading({heading}, compact) {
-  return compact ? heading.replace(/^([A-Za-z]{3})[a-z]+ /, "$1 ") : heading;
 }
 
 const displayed = new WeakMap();
@@ -1475,13 +1472,9 @@ function showTimeline(data, imported = true, start) {
   rows = Array.from({length: 20}, makeRow);
   $("ol").replaceChildren(...rows);
   updatePortraits();
-  $("#brand").hidden = artistsOnly;
   $(".heading").append($("#photo-option"));
   $("#photo-option").hidden = !artistsOnly;
-  $("main h1").lastChild.textContent = data.title;
-  if (imported) $("#brand").textContent = count === 1 ? "1 chart" : count + " charts";
-  document.title = data.title + " · " + (imported ? "Chart Player" : $("#brand").textContent);
-  $(".date .caption").textContent = data.windowWeeks === 1 ? "Week ending" : "Period ending";
+  document.title = $("main h1").textContent.trim() + " · Chart Player";
   $(".chart").classList.toggle("artist-chart", artistsOnly);
   $("#import-covers").hidden = artistsOnly;
   $("#import-covers").disabled = artistsOnly;

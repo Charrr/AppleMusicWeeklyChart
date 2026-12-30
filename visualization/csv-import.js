@@ -73,6 +73,31 @@ function chartPeriod(charts) {
   throw new Error("Choose one chart length at a time, for example only weekly or only four-week charts.");
 }
 
+// Dated players and older browser saves only contain the ending date.
+// Always prefer the filename when available, including a partial first month.
+function chartStart({start, date}, {windowWeeks = 1, unit}) {
+  if (start) return start;
+  const day = new Date(date.replaceAll(".", "-") + "T00:00:00Z");
+  if (unit === "Month") day.setUTCMonth(day.getUTCMonth() - 1);
+  else if (unit === "Year") day.setUTCFullYear(day.getUTCFullYear() - 1);
+  else day.setUTCDate(day.getUTCDate() - 7 * windowWeeks);
+  return day.toISOString().slice(0, 10).replaceAll("-", ".");
+}
+
+function formatHeading({heading}, compact) {
+  return compact ? heading.replace(/^([A-Za-z]{3})[a-z]+ /, "$1 ") : heading;
+}
+
+function chartDates(week, period, compact) {
+  const start = chartStart(week, period);
+  const day = new Date(start.replaceAll(".", "-") + "T00:00:00Z");
+  const from = day.toLocaleDateString("en-US", {
+    month: compact ? "short" : "long", day: "numeric", timeZone: "UTC",
+    year: start.slice(0, 4) === week.date.slice(0, 4) ? undefined : "numeric"
+  });
+  return {start, from, to: formatHeading(week, compact)};
+}
+
 function readChart(text, type, rules) {
   const rows = csvRows(text);
   if (type === "songchart") {
@@ -182,7 +207,7 @@ async function importCharts(files, library) {
   const weeks = [];
   const decoder = new TextDecoder("utf-8", {fatal: true});
   for (const [i, chart] of charts.entries()) {
-    const {file, date, end} = chart;
+    const {file, date, start, end} = chart;
     const prev = charts[i - 1]?.end;
     if (prev && +prev === +end) throw new Error("Choose just one chart ending " + date + ".");
     const gap = i > 0 && (period.unit === "Week" ?
@@ -196,7 +221,7 @@ async function importCharts(files, library) {
     const month = end.toLocaleString("en-US", {month: "long", timeZone: "UTC"});
     const label = period.unit === "Year" ? date.slice(0, 4) : month.slice(0, 3).toUpperCase() + " " + date.slice(-2);
     const heading = month + " " + end.getUTCDate() + ", " + end.getUTCFullYear();
-    weeks.push({date, label, heading, songs, gap});
+    weeks.push({date, start, label, heading, songs, gap});
   }
   const chart = prepareImport({...period, weeks, fullRows: true,
     artistsOnly: type === "artistchart", plays: type === "chart"}, library);

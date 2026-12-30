@@ -217,8 +217,11 @@ class HistoryTests(unittest.TestCase):
             ChartVideo.main(["--interactive", "--weeks", "4"])
         self.assertEqual(weekly.read_text(), "weekly player")
         page = (output / "Top10_4Week_2026.03.06_2026.03.27.html").read_text(encoding="utf-8")
-        self.assertIn("4-Week Top 10</h1>", page)
-        self.assertIn("Period ending", page)
+        self.assertIn("Charrrrbard Hot 10</h1>", page)
+        self.assertNotIn('id="brand"', page)
+        self.assertNotIn("Period ending", page)
+        self.assertIn('<time id="period-start">', page)
+        self.assertIn('<time id="period-end">', page)
         data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
         timeline = json.loads(data)
         weeks = timeline["weeks"]
@@ -275,7 +278,7 @@ class HistoryTests(unittest.TestCase):
         self.assertIn("async function encodeMP4(", page)
         self.assertRegex(page, r'<input [^>]*type="file"[^>]*multiple')
         self.assertIn("async function importCharts(", page)
-        self.assertIn("Weekly Top 10</h1>", page)
+        self.assertIn("Charrrrbard Hot 10</h1>", page)
         self.assertIn('type="range"', page)
         data = page.split('<script id="data" type="application/json">')[1].split("</script>")[0]
         timeline = json.loads(data)
