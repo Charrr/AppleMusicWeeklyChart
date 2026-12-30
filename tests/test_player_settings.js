@@ -29,6 +29,64 @@ function localStorage() {
 const ignore = () => {};
 const prefix = "appleMusicWeeklyChart.artistColor.";
 
+test("ranks settle before and after each date, including entries, exits and gaps", () => {
+  const {rowItems} = player();
+  const weeks = ["bcda", "bea", "a", "ba"].map(ids => ({
+    songs: [...ids].map((id, i) => ({id, rank: i + 1}))
+  }));
+  const byId = weeks.map(week => new Map(week.songs.map(song => [song.id, song])));
+  const rows = (index, x) => rowItems({weeks, byId}, index, x);
+  for (const gap of [false, true]) {
+    weeks[2].gap = gap;
+    for (const index of [1, 2]) {
+      for (const offset of [-0.1, -0.05, 0, 0.05, 0.1]) {
+        const items = offset < 0 ? rows(index - 1, 1 + offset) : rows(index, offset);
+        assert.deepEqual(Array.from(items, item => item.song), weeks[index].songs);
+        for (const item of items) {
+          assert.equal(item.rank, item.song.rank);
+          assert.equal(item.opacity, 1);
+          assert.equal(item.number ?? 1, 1);
+        }
+      }
+    }
+  }
+  assert.equal(rows(3, 0).length, 2);
+  assert.ok(rows(0, 0.15).find(item => item.song.id === "a").rank < 4);
+  assert.ok(rows(0, 0.15).find(item => item.song.id === "c").rank > 2);
+  assert.ok(rows(0, 0.85).find(item => item.song.id === "e").rank > 2);
+});
+
+test("drawn trails and moving ranks agree through both flat sections, ramps and glide", () => {
+  const {rankProgress, rankPath} = player();
+  let x, y;
+  const check = (endX, endY, controlY) => {
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const time = (x + (endX - x) * t) / 100;
+      const height = controlY === undefined ? y + (endY - y) * t :
+        (1 - t) ** 2 * y + 2 * t * (1 - t) * controlY + t ** 2 * endY;
+      assert.ok(Math.abs(height - (9 - 8 * rankProgress(time))) < 1e-10);
+    }
+    x = endX;
+    y = endY;
+  };
+  rankPath({
+    beginPath() {},
+    moveTo(a, b) { x = a; y = b },
+    lineTo: check,
+    quadraticCurveTo(cx, cy, a, b) {
+      assert.equal(cx, (x + a) / 2);
+      check(a, b, cy);
+    }
+  }, 0, 100, 9, 1);
+  assert.equal(x, 100);
+  assert.equal(y, 1);
+  for (let i = 1; i <= 1000; i++) {
+    const delta = rankProgress(i / 1000) - rankProgress((i - 1) / 1000);
+    assert.ok(delta >= 0 && delta <= 1.5 / 1000);
+  }
+});
+
 test("speed is the number of dates per second, including at the limits", () => {
   const p = player();
   for (const [speed, ms] of [[0.1, 10000], [0.5, 2000], [1, 1000], [2, 500], [5, 200], [10, 100]]) {

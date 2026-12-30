@@ -6,7 +6,6 @@ struct Song: Decodable {
     let rank: Int
     let cover: Int?
     let minutes: Double
-    let slope: CGFloat
 }
 
 // Decode each shared thumbnail once for the entire movie.
@@ -57,22 +56,16 @@ private let step: CGFloat = 213
 private let rowSpacing: CGFloat = 82
 private func row(_ rank: Int) -> CGFloat { 222 + CGFloat(rank - 1) * rowSpacing }
 
-// Equally spaced control points make the horizontal coordinate linear in time.
-private struct Segment {
-    let start, end, control1, control2: CGFloat
+// Keep the same flat sections, acceleration and glide as playback.js.
+private let nodePadding: CGFloat = 0.1
+private let ramp: CGFloat = 0.12
+private let travel = 1 - 2 * nodePadding - ramp
 
-    init(_ song: Song, _ next: Song) {
-        start = row(song.rank)
-        end = row(next.rank)
-        control1 = start + rowSpacing * song.slope / 3
-        control2 = end - rowSpacing * next.slope / 3
-    }
-
-    func height(at t: CGFloat) -> CGFloat {
-        let v = 1 - t
-        return v * v * v * start + 3 * v * v * t * control1
-             + 3 * v * t * t * control2 + t * t * t * end
-    }
+private func rankProgress(_ x: CGFloat) -> CGFloat {
+    let t = max(0, min(x, 1 - x) - nodePadding)
+    let distance = t < ramp ? t * t / (2 * ramp) : t - ramp / 2
+    let fraction = distance / travel
+    return x < 0.5 ? fraction : 1 - fraction
 }
 
 // Layout is in 1920 × 1080 points, measured from the top left.
@@ -190,12 +183,19 @@ struct Chart {
         }
         for song in before.songs {
             guard let dest = next[song.id] else { continue }
-            let segment = Segment(song, dest)
+            let start = row(song.rank), end = row(dest.rank)
+            let from = x + step * nodePadding, to = x + step * (1 - nodePadding)
+            let ease = step * ramp
+            let rise = (end - start) * ramp / (2 * travel)
             let path = CGMutablePath()
-            path.move(to: CGPoint(x: x, y: segment.start))
-            path.addCurve(to: CGPoint(x: x + step, y: segment.end),
-                control1: CGPoint(x: x + step / 3, y: segment.control1),
-                control2: CGPoint(x: x + 2 * step / 3, y: segment.control2))
+            path.move(to: CGPoint(x: x, y: start))
+            path.addLine(to: CGPoint(x: from, y: start))
+            path.addQuadCurve(to: CGPoint(x: from + ease, y: start + rise),
+                              control: CGPoint(x: from + ease / 2, y: start))
+            path.addLine(to: CGPoint(x: to - ease, y: end - rise))
+            path.addQuadCurve(to: CGPoint(x: to, y: end),
+                              control: CGPoint(x: to - ease / 2, y: end))
+            path.addLine(to: CGPoint(x: x + step, y: end))
             stroke(path, tint(song))
         }
     }
@@ -212,19 +212,20 @@ struct Chart {
     private func tail(_ song: Song, _ x: CGFloat, entering: Bool) {
         let y = row(song.rank)
         let dx = step * (entering ? handoff(song.rank) - 1 : handoff(song.rank))
+        let flat = x + step * (entering ? -nodePadding : nodePadding)
         let dy = drop(song.rank, entering: entering)
         let color = tint(song)
         ctx.saveGState()
         ctx.move(to: CGPoint(x: x, y: y))
-        // Linear in x, quadratic in y, shared with the marker animation.
+        ctx.addLine(to: CGPoint(x: flat, y: y))
         ctx.addQuadCurve(to: CGPoint(x: x + dx, y: y + dy),
-                         control: CGPoint(x: x + dx / 2, y: y))
+                         control: CGPoint(x: (flat + x + dx) / 2, y: y))
         ctx.setLineWidth(5.5)
         ctx.replacePathWithStrokedPath()
         ctx.clip()
         let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
             colors: [color, color.copy(alpha: 0)!] as CFArray, locations: [0, 1])!
-        ctx.drawLinearGradient(gradient, start: CGPoint(x: x, y: y),
+        ctx.drawLinearGradient(gradient, start: CGPoint(x: flat, y: y),
                                end: CGPoint(x: x + dx, y: y), options: [.drawsBeforeStartLocation])
         ctx.restoreGState()
     }
@@ -272,12 +273,13 @@ struct Chart {
     }
 
     private func markers(_ before: Week, _ after: Week, x: CGFloat) {
+        let progress = rankProgress(x)
         var items: [Marker] = []
         let prior = Set(before.songs.map(\.id))
         let next = Dictionary(uniqueKeysWithValues: after.songs.map { ($0.id, $0) })
         for song in before.songs {
             guard let dest = next[song.id] else { continue }
-            let height = Segment(song, dest).height(at: x)
+            let height = row(song.rank) + (row(dest.rank) - row(song.rank)) * progress
             // The old and new occupants of a rank can both be in flight.
             let number = song.rank == dest.rank ? 1 : smooth((abs(x - 0.5) - 0.18) / 0.15)
             items.append(Marker(song: x < 0.5 ? song : dest, y: height,
@@ -285,7 +287,9 @@ struct Chart {
         }
         func addTail(_ song: Song, entering: Bool) {
             let switchAt = handoff(song.rank)
-            let t = entering ? (1 - x) / (1 - switchAt) : x / switchAt
+            let elapsed = entering ? 1 - x : x
+            let duration = entering ? 1 - switchAt : switchAt
+            let t = max(0, elapsed - nodePadding) / (duration - nodePadding)
             guard t < 1 else { return }
             let opacity = 1 - smooth((t - 0.77) / 0.23)
             let height = row(song.rank) + drop(song.rank, entering: entering) * t * t
@@ -373,7 +377,7 @@ struct Chart {
     func draw(frame: Int, perWeek: Int) {
         ctx.translateBy(x: 0, y: 1080)
         ctx.scaleBy(x: 1, y: -1)
-        // Spread the first-to-last journey over the whole movie, with no weekly holds.
+        // The timeline keeps scrolling while the ranks briefly settle at each date.
         let fraction = CGFloat(frame) / CGFloat(data.count * perWeek - 1)
         let position = CGFloat(data.first) + fraction * CGFloat(data.count - 1)
         let index = Int(position)

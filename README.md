@@ -74,6 +74,8 @@ Open the resulting `WorkingFolder/Visualization/Top10_FIRST_LAST.html` in a brow
 
 Drag the slider to move smoothly in either direction. Release it anywhere between weeks and press Play to continue from that exact point. The week number and date show the nearest chart. Use the left and right arrow keys to step through individual weeks and Home and End to jump to either end. Playing from the last week restarts the chart. On wide screens, hover over a song while paused to highlight its trail.
 
+Each rank stays level for the last 10% of the interval before a date and the first 10% after it. At **×1** that gives you 0.2 seconds to read the chart at each date. The timeline keeps scrolling at the selected speed. The same motion applies when scrubbing and in exported videos.
+
 At 600 px wide or less, including a resized desktop window, the player shows four dates at a time. Titles and artists sit below the artwork, and arrows beside the minutes show the direction of rank changes. Tap or click a title to highlight its trail and see the full credit in the header. Select it again, press Escape or use the × button to clear the highlight. The numbered circles still open the artist color editor.
 
 The player and video use the same color for all songs by the first credited artist, including collaborations. Colors stay consistent across date ranges. Each track keeps its own line, and the label shows the full artist credit.

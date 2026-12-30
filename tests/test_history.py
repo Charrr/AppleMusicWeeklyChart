@@ -61,12 +61,12 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(first_artist_key("Tyler, The Creator, A & B"), "tyler, the creator")
         self.assertEqual(first_artist_key("Years & Years & A"), "years & years")
 
-    def test_slope_continues_through_a_climb_but_flattens_at_turns_and_gaps(self):
+    def test_rank_samples_survive_climbs_turns_and_reentry(self):
         for i, ids in enumerate(["bcda", "bca", "a", "ba", "b", "a"]):
             self.chart(i, ids)
         weeks = build_timeline(self.directory)["weeks"]
-        slopes = [s["slope"] for w in weeks for s in w["songs"] if s["id"] == "a"]
-        self.assertEqual(slopes, [0, -4 / 3, 0, 0, 0])
+        samples = [(s["rank"], s["move"]) for w in weeks for s in w["songs"] if s["id"] == "a"]
+        self.assertEqual(samples, [(4, "NEW"), (3, "1"), (1, "2"), (2, "-1"), (1, "RE")])
 
     def test_range_uses_history_beyond_four_visible_weeks(self):
         self.chart(0, "a")

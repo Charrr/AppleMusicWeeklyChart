@@ -32,16 +32,16 @@ function week(i, ids) {
     header + [...ids].map(id => id + ",3,12.5,Artist - Song " + id).join("\n"));
 }
 
-test("sorts dates, preserves ties, caps at ten, and tracks curves and re-entries", async () => {
+test("sorts dates, preserves ties, caps at ten, and tracks rank changes and re-entries", async () => {
   const {weeks, title} = await load(week(2, "a"), week(0, "bcdaefghijk"),
     week(3, "ba"), week(1, "bca"));
   assert.equal(title, "Weekly Top 10");
   assert.equal(weeks[0].heading, "January 9, 2026");
   assert.equal(weeks[0].songs.length, 10);
   assert.equal(weeks[0].songs[3].id, "a");
-  assert.equal(weeks[1].songs[2].slope, -4 / 3);
+  assert.deepEqual(Array.from(weeks, week => week.songs.find(song => song.id === "a").rank), [4, 3, 1, 2]);
   assert.equal(weeks[1].songs[2].move, "1");
-  assert.equal(weeks[2].songs[0].slope, 0);
+  assert.equal(weeks[2].songs[0].move, "2");
   assert.equal(weeks[3].songs[0].move, "RE");
   assert.equal(weeks[3].songs[1].move, "-1");
 });
@@ -227,7 +227,7 @@ test("reopening a shorter import retains only its dates, artists and movement hi
   assert.deepEqual(Array.from(chart.weeks, w => w.date), dates.slice(3, 5));
   assert.deepEqual(Object.keys(chart.leadArtists), ["Artist"]);
   assert.equal(chart.weeks[0].songs[1].move, "NEW");
-  assert.equal(chart.weeks[0].songs[1].slope, 0);
+  assert.equal(chart.weeks[0].songs[1].rank, 2);
   assert.equal(chart.weeks[1].songs[0].move, "1");
   assert.equal(chart.weeks[1].songs[0].cover, 0);
   const previous = saved.get("latest");

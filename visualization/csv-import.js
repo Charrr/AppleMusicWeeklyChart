@@ -113,13 +113,8 @@ function setTrends(weeks) {
   for (const [i, week] of weeks.entries()) {
     for (const song of week.songs) {
       const before = !week.gap && ranks[i - 1]?.get(song.id);
-      const after = !weeks[i + 1]?.gap && ranks[i + 1]?.get(song.id);
       song.move = week.gap ? "—" : before ? String(before - song.rank) : seen.has(song.id) ? "RE" : "NEW";
       seen.add(song.id);
-      if (before && after) {
-        const left = song.rank - before, right = after - song.rank;
-        if (left * right > 0) song.slope = 2 * left * right / (left + right);
-      }
     }
   }
 }
@@ -146,7 +141,6 @@ function prepareImport(source, library) {
       const lead = leadArtists[song.artist] ??= source.artistsOnly ?
         {name: song.artist, key: song.id} : importLead(song.artist, rules);
       song.rank = index + 1;
-      song.slope = 0;
       song.color = defaultArtistColor(lead.key);
       if (!source.artistsOnly) {
         const old = Object.hasOwn(rules.originals, song.id) && rules.originals[song.id];

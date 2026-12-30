@@ -63,24 +63,6 @@ def read_top_ten(path, originals):
     return songs
 
 
-def set_slopes(weeks):
-    """Match the slope on both sides of each week without overshooting a rank."""
-    by_id = [{s["id"]: s for s in week["songs"]} for week in weeks]
-    for i, songs in enumerate(by_id):
-        for pid, song in songs.items():
-            song["slope"] = 0
-            if i == 0 or i == len(weeks) - 1:
-                continue
-            before, after = by_id[i - 1].get(pid), by_id[i + 1].get(pid)
-            if before and after:
-                left = song["rank"] - before["rank"]
-                right = after["rank"] - song["rank"]
-                # A harmonic mean gives a continuous tangent on monotone runs.
-                # Flatten only at a turn, a level section or a gap.
-                if left * right > 0:
-                    song["slope"] = 2 * left * right / (left + right)
-
-
 def build_timeline(directory, start=None, end=None, duplicates=None, *, window_weeks=1, recovered=None):
     """Load prior weeks for accurate re-entry flags and the opening frame's history."""
     originals = read_removed_duplicates(duplicates) if duplicates else {}
@@ -132,6 +114,5 @@ def build_timeline(directory, start=None, end=None, duplicates=None, *, window_w
     if first is None:
         raise ValueError(f"No weekly song charts for this date range in {directory}")
     begin = max(0, first - TRAIL_WEEKS)
-    set_slopes(weeks)
     title = "Weekly Top 10" if window_weeks == 1 else f"{window_weeks}-Week Top 10"
     return dict(first=first - begin, weeks=weeks[begin:], title=title, windowWeeks=window_weeks)
