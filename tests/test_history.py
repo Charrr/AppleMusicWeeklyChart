@@ -163,6 +163,9 @@ class HistoryTests(unittest.TestCase):
         self.assertNotIn("__ARTIST_PHOTOS__", page)
         self.assertIn("function createArtistPhotos()", page)
         self.assertIn("Import CSVs", page)
+        self.assertIn('id="export-video" role="menuitem"', page)
+        self.assertIn("async function exportVideo()", page)
+        self.assertIn("function createMP4(", page)
 
     @patch("ChartVideo.load_artwork", return_value={"a": "shared", "c": "shared"})
     def test_site_cover_catalog_matches_replacements_without_exporting_history(self, lookup):
@@ -266,6 +269,10 @@ class HistoryTests(unittest.TestCase):
         self.assertNotIn(title, page)
         self.assertNotIn("__TIMELINE__", page)
         self.assertNotIn("__CSV_IMPORT__", page)
+        self.assertNotIn("__MP4__", page)
+        self.assertNotIn("__VIDEO_EXPORT__", page)
+        self.assertIn("Export MP4", page)
+        self.assertIn("async function encodeMP4(", page)
         self.assertRegex(page, r'<input [^>]*type="file"[^>]*multiple')
         self.assertIn("async function importCharts(", page)
         self.assertIn("Weekly Top 10</h1>", page)

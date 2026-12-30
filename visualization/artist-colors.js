@@ -1,11 +1,15 @@
 "use strict";
 
-function paintRow(row, song) {
-  const rgb = song.color.match(/../g).map(pair => parseInt(pair, 16) / 255);
+function darkBadge(color) {
+  const rgb = color.match(/../g).map(pair => parseInt(pair, 16) / 255);
   const [r, g, b] = rgb.map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return light < 0.18;
+}
+
+function paintRow(row, song) {
   row.style.setProperty("--color", "#" + song.color);
-  row.style.setProperty("--rank-ink", light < 0.18 ? "255 255 255" : "0 0 0");
+  row.style.setProperty("--rank-ink", darkBadge(song.color) ? "255 255 255" : "0 0 0");
 }
 
 // Hue runs clockwise from red at the top. Radius is saturation.

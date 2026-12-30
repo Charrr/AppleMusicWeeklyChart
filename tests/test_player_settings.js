@@ -220,6 +220,9 @@ test("song artwork matches opaque IDs, covers at index zero and reused rows", as
   assert.equal(key, await p.coverKey("ABC"));
   const catalog = p.parseCoverCatalog(JSON.stringify({byId: {[key]: 0}, images: ["/9j/AAAA"]}));
   const covers = p.createSongCovers(catalog, ["embedded"]);
+  assert.equal(await covers.source({id: "abc"}), "data:image/jpeg;base64,/9j/AAAA");
+  assert.equal(await covers.source({id: "abc", cover: 0}), "data:image/jpeg;base64,embedded");
+  assert.equal(await covers.source({id: "unmatched"}), undefined);
   let loaded;
   const done = new Promise(resolve => { loaded = resolve });
   const image = {

@@ -103,6 +103,23 @@ function createArtistPhotos() {
     }
   }
   return {
+    // Export has no on-screen tiles to bind. Reuse earlier lookups and only
+    // request missing artists from the exported Top 10s, in the same batches.
+    async sources(names, signal) {
+      const missing = names.filter(name => !cache.has(name) && name.length <= 100 && !name.includes("|"));
+      for (let i = 0; i < missing.length; i += 8) {
+        signal.throwIfAborted();
+        const batch = missing.slice(i, i + 8);
+        try {
+          const photos = await lookupPortraits(batch, AbortSignal.any([signal, AbortSignal.timeout(8000)]));
+          for (const name of batch) cache.set(name, photos.get(name) || null);
+        } catch {
+          signal.throwIfAborted();
+          break; // Offline. Use initials for any remaining artists.
+        }
+      }
+      return new Map(names.map(name => [name, cache.get(name)?.src]));
+    },
     bind(tile, name) {
       if (tiles.get(tile) === name) return;
       tiles.set(tile, name);

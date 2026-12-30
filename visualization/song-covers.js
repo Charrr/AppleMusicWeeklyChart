@@ -44,6 +44,15 @@ function createSongCovers(bundled, artwork) {
   const targets = new WeakMap();
   let extra;
   const src = jpeg => "data:image/jpeg;base64," + jpeg;
+  async function source(song) {
+    const embedded = artwork[song.cover];
+    if (embedded) return src(embedded);
+    if (!extra && !bundled) return;
+    if (!keys.has(song.id)) keys.set(song.id, coverKey(song.id).catch(() => null));
+    const key = await keys.get(song.id);
+    const jpeg = extra?.images[extra.byId[key]] ?? bundled?.images[bundled.byId[key]];
+    if (jpeg) return src(jpeg);
+  }
   function show(image, song) {
     const previous = targets.get(image);
     targets.set(image, song);
@@ -54,17 +63,15 @@ function createSongCovers(bundled, artwork) {
     }
     if (previous !== song) image.removeAttribute("src");
     if (!extra && !bundled) return;
-    if (!keys.has(song.id)) keys.set(song.id, coverKey(song.id).catch(() => null));
-    keys.get(song.id).then(key => {
+    source(song).then(url => {
       // A slider drag or a new import can have reused this row already.
       if (targets.get(image) !== song) return;
-      const cover = extra?.images[extra.byId[key]] ?? bundled?.images[bundled.byId[key]];
-      if (cover) image.src = src(cover);
+      if (url) image.src = url;
       else image.removeAttribute("src");
     });
   }
   return {
-    show,
+    show, source,
     get available() { return !!(bundled || extra || artwork.length) },
     async restore() {
       const saved = await storedCovers();

@@ -15,7 +15,7 @@ function createPlaybackClock(speed) {
     start(positionAt(now), now);
     speed = value;
   }
-  return {start, positionAt, setSpeed};
+  return {start, positionAt, setSpeed, get speed() { return speed }};
 }
 
 const speedKey = "appleMusicWeeklyChart.playbackSpeed";

@@ -80,9 +80,19 @@ The player and video use the same color for all songs by the first credited arti
 
 Click **×1** beside the playback controls to adjust the speed. Drag the slider from **×0.1** to **×10** in increments of 0.1, type a multiplier, or choose a preset. At **×1**, each transition takes one second. At **×0.1** it takes ten seconds, and at **×5** it takes 0.2 seconds. The button shows the current speed. Click it again or press Escape to close the panel.
 
-Changes take effect during playback and are saved in this browser when local storage is available. Older preferences are converted to the nearest tenth of normal speed. The setting applies to both song and artist charts. Exported movies keep their original timing.
+Changes take effect during playback and are saved in this browser when local storage is available. Older preferences are converted to the nearest tenth of normal speed. The setting applies to both song and artist charts, including MP4s exported from the player.
 
-Open **…** (More options) beside the timeline for **Import CSVs**, **Artist colors** and **Artist rules**. Song charts also offer **Import covers**. Use the up and down arrow keys to navigate, Enter to select, or Escape to close the menu.
+Open **…** (More options) beside the timeline for **Import CSVs**, **Artist colors**, **Artist rules** and **Export MP4**. Song charts also offer **Import covers**. Use the up and down arrow keys to navigate, Enter to select, or Escape to close the menu.
+
+### Export playback to MP4
+
+Set the speed and resize the window or rotate your device, then choose **… → Export MP4**. The player captures the window's aspect ratio and the speed at that moment. Resizing during export won't change the video. The player fits the frame within a 1080p pixel budget, rounding to even dimensions for H.264. The video includes the chart, dates, progress, colors and available artwork. Playback buttons and menus stay out of the picture.
+
+The export runs from the first selectable date to the last, regardless of the slider position. For example, seven dates at **×2** give six transitions in three seconds. A single chart stays visible for one interval. The browser renders a silent 60 fps MP4 locally and starts the download when it's ready. Use **Download MP4** if the browser blocks the automatic download. Canceling or closing the dialog returns to the previous position.
+
+Use a browser with H.264 encoding through WebCodecs, such as a recent Chrome or Safari. The separate macOS command below still uses its fixed landscape layout and timing.
+
+### Adjust artist colors
 
 Choose **Artist colors** or click a rank badge to edit that artist directly. The menu lists this week's lead artists first, followed by the other artists in the chart. Drag around the wheel to change hue, move toward the center for less saturation, and adjust brightness below. You can also enter a six-digit hex color or click the swatch beside it to open the system color picker.
 
@@ -92,7 +102,7 @@ You can also tap a rank badge to copy its color. On supported browsers, choose *
 
 ### Save and restore artist colors
 
-The player reads existing browser color preferences and saves each edit immediately. The private hosted player also syncs artist names and their custom colors to a separate `artist-colors.json` for each signed-in user. The message below the wheel shows the save status. Offline changes retry on reconnect or the next visit. These preferences affect playback only.
+The player reads existing browser color preferences and saves each edit immediately. The private hosted player also syncs artist names and their custom colors to a separate `artist-colors.json` for each signed-in user. The message below the wheel shows the save status. Offline changes retry on reconnect or the next visit. These preferences affect playback and MP4s exported from the player.
 
 Standalone HTML files keep colors in the browser. Browsers can separate local files, profiles and websites. To move colors between them, reopen the player where you edited the colors and choose **… → Artist colors → Download colors**. In the other player, choose **Import colors** and select that file. Importing updates only the artists in the file. The backup includes previously customized artists even when they are absent from the current chart.
 

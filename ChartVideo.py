@@ -90,6 +90,8 @@ def write_player(timeline, output, duplicates=None, *, catalog=None):
     sources = ROOT / "visualization"
     template = (sources / "player.html").read_text(encoding="utf-8")
     template = template.replace("__PLAYBACK__", (sources / "playback.js").read_text(encoding="utf-8"))
+    template = template.replace("__MP4__", (sources / "mp4.js").read_text(encoding="utf-8"))
+    template = template.replace("__VIDEO_EXPORT__", (sources / "video-export.js").read_text(encoding="utf-8"))
     template = template.replace("__ARTIST_COLORS__", (sources / "artist-colors.js").read_text(encoding="utf-8"))
     template = template.replace("__ARTIST_RULES__", (sources / "artist-rules.js").read_text(encoding="utf-8"))
     template = template.replace("__CSV_IMPORT__", (sources / "csv-import.js").read_text(encoding="utf-8"))

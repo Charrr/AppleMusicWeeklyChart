@@ -401,6 +401,20 @@ label { white-space: nowrap; font-variant-numeric: tabular-nums }
 #actions svg { width: 20px; flex-shrink: 0; color: #d3d3e2 }
 #actions button:enabled:hover, #actions button:focus-visible { background: #ffffff12 }
 #actions button:focus-visible { outline-offset: -2px }
+#export-video { margin-top: 5px; position: relative }
+#export-video::before {
+  content: "";
+  position: absolute;
+  inset: -3px 10px auto;
+  border-top: 1px solid #ffffff24;
+}
+#video-dialog { width: min(420px, 100vw - 24px); margin: auto }
+#video-dialog p { margin: 10px 0 16px; color: #c9c9de; font-size: 15px; line-height: 1.4 }
+#video-dialog button { margin-right: -10px; color: #ff8296 }
+#video-dialog canvas { display: block; width: 100%; max-height: 40dvh; object-fit: contain; border-radius: 10px }
+#video-progress { display: block; width: 100%; height: 8px; margin: 12px 0; accent-color: var(--accent) }
+#video-status { font-variant-numeric: tabular-nums; line-height: 1.4 }
+#video-download { display: block; margin-top: 14px; color: #ff98a9; font-weight: 600; text-underline-offset: 3px }
 #notice {
   position: absolute;
   left: 0;
@@ -975,10 +989,27 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
           </svg>
           Import covers
         </button>
+        <button id="export-video" role="menuitem" tabindex="-1" aria-haspopup="dialog" aria-controls="video-dialog" title="Export the whole chart at the current speed and aspect ratio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9v6l5-3z" fill="currentColor"/>
+          </svg>
+          Export MP4
+        </button>
       </div>
     </div>
   </footer>
 </main>
+<dialog id="video-dialog" aria-labelledby="video-title" aria-describedby="video-info">
+  <div class="menu-row">
+    <h2 id="video-title">Exporting MP4</h2>
+    <button id="video-close" autofocus>Cancel</button>
+  </div>
+  <p id="video-info"></p>
+  <canvas hidden aria-hidden="true"></canvas>
+  <progress id="video-progress" aria-label="Export progress" max="1"></progress>
+  <span id="video-status" role="status"></span>
+  <a id="video-download" hidden>Download MP4</a>
+</dialog>
 <input id="covers-file" type="file" accept=".json,application/json" hidden>
 <dialog id="rules-dialog" aria-labelledby="rules-title">
   <div class="menu-row">
@@ -1059,6 +1090,8 @@ body:has(#sample-chart[open]) footer { visibility: hidden }
 </dialog>
 <script id="data" type="application/json">__TIMELINE__</script>
 <script>__PLAYBACK__</script>
+<script>__MP4__</script>
+<script>__VIDEO_EXPORT__</script>
 <script>__COLOR_STORE__</script>
 <script>__ARTIST_COLORS__</script>
 <script>__ARTIST_RULES__</script>
@@ -1102,7 +1135,7 @@ let scrub = null;
 let highlighted = null;
 let selected = null;
 let compact = false;
-let width, rowHeight, topMargin, left, step, intervals;
+let graph;
 
 let rows = [];
 function makeRow() {
@@ -1138,7 +1171,10 @@ function showDate(index) {
 }
 
 function dateHeading(index) {
-  const {heading} = weeks[index];
+  return formatHeading(weeks[index], compact);
+}
+
+function formatHeading({heading}, compact) {
   return compact ? heading.replace(/^([A-Za-z]{3})[a-z]+ /, "$1 ") : heading;
 }
 
@@ -1261,7 +1297,7 @@ const drop = (rank, entering) => rank === 10 ? 0.32 : entering ? 0.56 : 0.38;
 
 // Continuing songs follow their curves. Stagger entries and exits by rank so
 // a complete turnover never blanks the whole list during playback.
-function showRows(index, x) {
+function rowItems({weeks, byId}, index, x) {
   const items = [];
   if (x === 0) {
     for (const song of weeks[index].songs) items.push({song, rank: song.rank, opacity: 1});
@@ -1290,14 +1326,21 @@ function showRows(index, x) {
     }
   }
 
-  rows.forEach((row, i) => {
-    const item = items[i];
-    row.hidden = !item;
-    if (!item) return;
+  items.forEach((item, i) => {
     for (let j = 0; j < i; j++) {
       const distance = Math.abs(item.rank - items[j].rank);
       item.opacity *= 1 - items[j].opacity * (1 - smooth(clamp((distance - 0.65) / 0.32, 0, 1)));
     }
+  });
+  return items;
+}
+
+function showRows(index, x) {
+  const items = rowItems(graph, index, x);
+  rows.forEach((row, i) => {
+    const item = items[i];
+    row.hidden = !item;
+    if (!item) return;
     labelSong(row, item.song);
     row.style.transform = "translateY(" + (item.rank - 1) * 100 + "%)";
     row.style.opacity = item.opacity;
@@ -1315,47 +1358,53 @@ function resizeGraph() {
   showDate(current);
   $(".ends").firstElementChild.textContent = dateHeading(first);
   $(".ends").lastElementChild.textContent = count > 1 ? dateHeading(last) : "";
-  width = bounds.width - labelRoom;
-  rowHeight = $("ol").getBoundingClientRect().height / 10;
-  topMargin = bounds.height - 10 * rowHeight;
+  const width = bounds.width - labelRoom;
+  const rowHeight = $("ol").getBoundingClientRect().height / 10;
+  graph = {weeks, byId, unit, width, rowHeight, compact, topMargin: bounds.height - 10 * rowHeight};
   canvas.width = Math.round(bounds.width * scale);
   canvas.height = Math.round(bounds.height * scale);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineCap = "round";
-  left = !compact && width > 240 ? 48 : 17;
-  intervals = compact ? 3 : 4;
-  step = (width - left) / intervals;
   draw(position);
-}
-
-const y = rank => topMargin + (rank - 0.5) * rowHeight;
-function path(points, color, weight) {
-  ctx.beginPath();
-  ctx.moveTo(points[0], points[1]);
-  if (points.length === 4) ctx.lineTo(points[2], points[3]);
-  else if (points.length === 6) ctx.quadraticCurveTo(...points.slice(2));
-  else ctx.bezierCurveTo(...points.slice(2));
-  ctx.strokeStyle = color;
-  ctx.lineWidth = weight;
-  ctx.stroke();
-}
-
-// Draw a separate fading tail for each entry or exit, including re-entries.
-function tail(song, x, entering, weight) {
-  const bend = handoff(song.rank);
-  const dx = step * (entering ? bend - 1 : bend);
-  const height = y(song.rank);
-  const dy = rowHeight * drop(song.rank, entering);
-  const gradient = ctx.createLinearGradient(x, 0, x + dx, 0);
-  gradient.addColorStop(0, "#" + song.color);
-  gradient.addColorStop(1, "#" + song.color + "00");
-  path([x, height, x + dx / 2, height, x + dx, height + dy], gradient, weight);
 }
 
 function draw(position) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  paintGraph(ctx, graph, position, selected?.id ?? highlighted);
+}
+
+function paintGraph(ctx, {weeks, byId, unit, width, rowHeight, compact, topMargin}, position, focus = null) {
+  const current = Math.round(position);
+  const left = !compact && width > 240 ? 48 : 17;
+  const intervals = compact ? 3 : 4;
+  const step = (width - left) / intervals;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineCap = "round";
+
+  const y = rank => topMargin + (rank - 0.5) * rowHeight;
+  function path(points, color, weight) {
+    ctx.beginPath();
+    ctx.moveTo(points[0], points[1]);
+    if (points.length === 4) ctx.lineTo(points[2], points[3]);
+    else if (points.length === 6) ctx.quadraticCurveTo(...points.slice(2));
+    else ctx.bezierCurveTo(...points.slice(2));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = weight;
+    ctx.stroke();
+  }
+
+  // Draw a separate fading tail for each entry or exit, including re-entries.
+  function tail(song, x, entering, weight) {
+    const bend = handoff(song.rank);
+    const dx = step * (entering ? bend - 1 : bend);
+    const height = y(song.rank);
+    const dy = rowHeight * drop(song.rank, entering);
+    const gradient = ctx.createLinearGradient(x, 0, x + dx, 0);
+    gradient.addColorStop(0, "#" + song.color);
+    gradient.addColorStop(1, "#" + song.color + "00");
+    path([x, height, x + dx / 2, height, x + dx, height + dy], gradient, weight);
+  }
+
   const weight = compact ? 2.5 : clamp(step / 34, 1.8, 6);
   const font = compact ? 11 : width < 220 ? 10 : clamp(rowHeight * 0.23, 11, 17);
   ctx.font = "600 " + font + "px system-ui";
@@ -1396,9 +1445,8 @@ function draw(position) {
   // Draw the focused track last so it stays visible through crossings.
   ctx.save();
   ctx.beginPath();
-  ctx.rect(left * 0.4, 0, width - left * 0.4, canvas.height);
+  ctx.rect(left * 0.4, 0, width - left * 0.4, topMargin + rowHeight * 10);
   ctx.clip();
-  const focus = selected?.id ?? highlighted;
   for (const focused of focus === null ? [false] : [false, true]) {
     const include = song => (song.id === focus) === focused;
     for (let i = from; i <= to; i++) {
@@ -1456,7 +1504,7 @@ function showTimeline(data, imported = true, start) {
   const rulesButton = $("#rules");
   rulesButton.setAttribute("role", "menuitem");
   rulesButton.tabIndex = -1;
-  actions.append(rulesButton);
+  actions.insertBefore(rulesButton, $("#export-video"));
   $(".chart").append(notice);
   notice.hidden = true;
   ({weeks, leadArtists, first, artistsOnly = false, plays = false, unit = "Week"} = data);
@@ -1716,6 +1764,7 @@ function editColors(song) {
   if (resume) $("#colors").addEventListener("close", toggle, {once: true});
 }
 $("#options").addEventListener("click", () => editColors());
+$("#export-video").addEventListener("click", exportVideo);
 document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause() });
 new ResizeObserver(() => {
   if (weeks) { resizeGraph(); updateControls() }
