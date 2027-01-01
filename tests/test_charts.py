@@ -1,5 +1,6 @@
 import csv
 import io
+import subprocess
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -18,6 +19,7 @@ from weekly_chart.exports import (
     get_delta_played_counts,
     read_ids_and_played_counts_from_csv_batches as read_batches,
 )
+from weekly_chart.music import TrackNotFound
 
 
 class SnapshotTests(unittest.TestCase):
@@ -58,6 +60,52 @@ class SnapshotTests(unittest.TestCase):
         self.batch(self.old, "other,7\r")
         self.batch(self.new, "other,11\r")
         self.assertEqual(get_delta_played_counts(self.new, self.old), {"other": 4})
+
+    @patch.object(CsvHelper, "create_playlist_from_pids")
+    @patch("weekly_chart.music.subprocess.run")
+    def test_missing_track_uses_replacement_for_metadata_and_playlist(self, run, create):
+        self.batch(self.old, "old,10\rkept,4\r")
+        self.batch(self.new, "old,15\rkept,7\r")
+        (self.exports / "removed-duplicates.csv").write_text("Old ID,New ID,,\nold,kept,,\n")
+        missing = subprocess.CalledProcessError(1, ["osascript"], stderr="Can't get track (-1728)\n")
+        track = Mock(stdout="Artist ::: Song ::: 120.5\n")
+        run.side_effect = [missing, track, track]
+        with redirect_stdout(io.StringIO()):
+            CsvHelper.main(["2026.12.25"])
+        self.assertEqual([c.args[0][-1] for c in run.call_args_list], ["old", "kept", "kept"])
+        create.assert_called_once_with(["kept"], "📅 周榜 2026.12.25")
+        with (self.root / "SongChart_2026.12.25_2026.12.18.csv").open() as file:
+            self.assertEqual(list(csv.reader(file))[1:], [
+                ["old", "5", "10.0", "Artist - Song"],
+                ["kept", "3", "6.0", "Artist - Song"],
+            ])
+        artist = self.root / "ArtistChart_2026.12.25_2026.12.18.csv"
+        self.assertEqual(artist.read_text(), "16.00,Artist\n")
+
+    @patch.object(CsvHelper, "get_track_info")
+    def test_original_wins_and_replacement_cycles_stop(self, lookup):
+        self.batch(self.old, "a,1\r")
+        self.batch(self.new, "a,4\r")
+        (self.exports / "removed-duplicates.csv").write_text("Old ID,New ID\na,b\nb,c\nc,a\n")
+        with redirect_stdout(io.StringIO()):
+            lookup.return_value = TrackInfo("A", "Original", 60)
+            CsvHelper.main(["2026.12.25", "--no-playlist"])
+            lookup.assert_called_once_with("a")
+            lookup.reset_mock()
+            lookup.side_effect = TrackNotFound("missing")
+            with self.assertRaisesRegex(TrackNotFound, "missing"):
+                CsvHelper.compare_play_count_records_by_dates("2026.12.25", "2026.12.18")
+            self.assertEqual(lookup.call_args_list, [call("a"), call("b"), call("c")])
+
+    @patch("weekly_chart.music.subprocess.run")
+    def test_other_music_errors_do_not_trigger_replacement(self, run):
+        self.batch(self.old, "a,1\r")
+        self.batch(self.new, "a,4\r")
+        (self.exports / "removed-duplicates.csv").write_text("Old ID,New ID\na,b\n")
+        run.side_effect = subprocess.CalledProcessError(1, ["osascript"], stderr="Denied (-1743)")
+        with redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "Denied"):
+            CsvHelper.compare_play_count_records_by_dates("2026.12.25", "2026.12.18")
+        run.assert_called_once()
 
     def test_bad_exports_are_rejected(self):
         with self.assertRaises(FileNotFoundError):

@@ -54,12 +54,12 @@ def read_ids_and_played_counts_from_csv_batches(batch_dir, *, progress=None):
     return counts
 
 
-def read_removed_duplicates(path):
-    """Map each replacement ID to its original ID, as listed in the first two columns."""
+def read_removed_duplicates(path, *, old_to_new=False):
+    """Map replacements to originals for counts, or originals to replacements for Music."""
     path = Path(path)
     if not path.exists():
         return {}
-    originals = {}
+    mapping = {}
     with path.open(encoding="utf-8-sig", newline="") as file:
         rows = csv.reader(file, strict=True)
         next(rows, None)  # Old ID,New ID, ... (optional notes)
@@ -68,8 +68,23 @@ def read_removed_duplicates(path):
                 continue
             if len(row) < 2 or not row[0] or not row[1]:
                 raise ValueError(f"{path}:{rows.line_num}: expected old and new IDs")
-            originals.setdefault(row[1], row[0])
-    return originals
+            old, new = row[:2]
+            if old_to_new:
+                mapping.setdefault(old, new)
+            else:
+                mapping.setdefault(new, old)
+    return mapping
+
+
+def track_candidates(pid, replacements):
+    """Try the exported ID first, then follow replacements without revisiting an ID."""
+    seen = set()
+    while pid not in seen:
+        yield pid
+        seen.add(pid)
+        if pid not in replacements:
+            return
+        pid = replacements[pid]
 
 
 def get_delta_played_counts(new_export_dir, old_export_dir, pids=None, *, progress=None):

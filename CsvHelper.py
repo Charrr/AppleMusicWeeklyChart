@@ -7,8 +7,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from weekly_chart.charts import SONG_HEADER, build_charts, write_csv
-from weekly_chart.exports import get_delta_played_counts
-from weekly_chart.music import ROOT, create_playlist_from_pids, get_track_info
+from weekly_chart.exports import get_delta_played_counts, read_removed_duplicates, track_candidates
+from weekly_chart.music import ROOT, TrackNotFound, create_playlist_from_pids, get_track_info
 
 
 WORKING_FOLDER_DIR = ROOT / "WorkingFolder"
@@ -44,9 +44,26 @@ def compare_play_count_records_by_dates(
     deltas = get_delta_played_counts(
         exports / f"AllExport_{new_date}", exports / f"AllExport_{old_date}", progress=progress
     )
-    lookup, extra_credits = get_track_info, ()
-    if track_cache is not None:
+    if track_cache is None:
+        replacements = read_removed_duplicates(exports / "removed-duplicates.csv", old_to_new=True)
+        library_ids = {}
+        extra_credits = ()
+
+        def lookup(pid):
+            for candidate in track_candidates(pid, replacements):
+                try:
+                    track = get_track_info(candidate)
+                except TrackNotFound as exc:
+                    last_error = exc
+                    continue
+                if candidate != pid:
+                    report(f"Using replacement track {candidate} for {pid}.")
+                    library_ids[pid] = candidate
+                return track
+            raise last_error
+    else:
         deltas, lookup, extra_credits = track_cache.resolve(deltas)
+        library_ids = track_cache.library_ids
     by_plays = sorted(deltas.items(), key=lambda item: item[1], reverse=True)
     songs, artists = build_charts(by_plays, lookup, progress=progress, extra_credits=extra_credits)
 
@@ -65,7 +82,9 @@ def compare_play_count_records_by_dates(
     if playlist_name:
         if songs:
             report(f"Creating playlist {playlist_name}...")
-        create_playlist_from_pids([row[0] for row in songs], playlist_name)
+        # Two historical chart entries can now refer to the same library track.
+        pids = dict.fromkeys(library_ids.get(row[0], row[0]) for row in songs)
+        create_playlist_from_pids(list(pids), playlist_name)
     return str(song_path)
 
 

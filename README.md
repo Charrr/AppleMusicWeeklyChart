@@ -34,7 +34,7 @@ This runs the `CsvHelper` comparison 11 times and writes 22 CSVs to `WorkingFold
 
 One-week and two-week exports use `1️⃣周榜/` and `2️⃣双周榜/`. Other lengths such as six weeks use `6WeekCharts/`. Use `--output PATH` to put both files in another folder. Existing pairs are skipped unless you pass `--overwrite`.
 
-The batch reuses track details from Music across windows. For deleted IDs, it looks up the track in `WorkingFolder/ALL TIME/SongChart_Playlist_ALLTIME.csv`. For tracks below the song threshold, `WorkingFolder/AllExports/archived-artist-minutes.json` can supply artist totals from earlier charts. Each entry documents its source and only applies when all listed IDs are missing and their play counts match.
+The batch reuses track details from Music across windows. If neither the exported ID nor its replacement is available in Music, it looks up the track in `WorkingFolder/ALL TIME/SongChart_Playlist_ALLTIME.csv`. For tracks below the song threshold, `WorkingFolder/AllExports/archived-artist-minutes.json` can supply artist totals from earlier charts. Each entry documents its source and only applies when all listed IDs are missing and their play counts match.
 
 If a track still has no metadata, the script prints its ID and skipped play count for each affected window, leaves those plays out of both charts, and continues. Missing or invalid snapshots still stop the batch before it replaces any charts.
 
@@ -44,7 +44,9 @@ If a track still has no metadata, the script prints its ID and skipped play coun
 - `ArtistChart_END_START.csv` has no header. Each row contains minutes and artist name. One play is enough. A collaboration credits the full artist string and each individual artist. Artist totals can therefore overlap.
 - [weekly_chart/charts.py](weekly_chart/charts.py) sets the play threshold. Edit [artist-rules.json](artist-rules.json) to change how the scripts handle artist names.
 
-A track appearing for the first time contributes its full count. To link a removed duplicate to its replacement, add a row to `WorkingFolder/AllExports/removed-duplicates.csv` with the header `Old ID,New ID,Artist,Title`. Only the first two columns are used. The mapping applies when the old ID disappears between exports. While both IDs still exist, each keeps its own count.
+A track appearing for the first time contributes its full count. To link a removed duplicate to its replacement, add a row to `WorkingFolder/AllExports/removed-duplicates.csv` with the header `Old ID,New ID,Artist,Title`. Only the first two columns are used. Play counts carry over when the old ID disappears between exports. While both IDs still exist, each keeps its own count.
+
+When rebuilding older charts, CsvHelper and RollingCharts use the exported ID first. If Music can't find it, they follow the replacement IDs in the same file for the artist, title and duration. Song CSVs keep the exported ID. CsvHelper adds the available track to the playlist once, even if both IDs charted.
 
 Missing, empty, or malformed exports stop the comparison. The exporter leaves an `.incomplete` folder if interrupted. Retry the export that day before generating charts. Older exports have no completion marker, so check that their final batch is present.
 

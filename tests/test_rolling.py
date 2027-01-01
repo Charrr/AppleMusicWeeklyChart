@@ -92,6 +92,19 @@ class RollingTests(unittest.TestCase):
         self.assertEqual(song.read_text(), "existing")
         self.assertEqual(self.lookup.call_count, 1)
 
+    def test_missing_track_uses_live_replacement_before_archive(self):
+        self.snapshot("2025.09.19", ("a", 1))
+        self.snapshot("2025.10.17", ("a", 5))
+        (self.exports / "removed-duplicates.csv").write_text("Old ID,New ID\na,b\nb,c\n")
+        self.lookup.return_value = {"c": TrackInfo("Artist", "Current", 90)}
+        all_time = self.working / "ALL TIME/SongChart_Playlist_ALLTIME.csv"
+        write_csv(all_time, [["a", 3, 9, "Artist - Earlier"]], SONG_HEADER)
+        with redirect_stdout(io.StringIO()):
+            RollingCharts.main(self.args)
+        self.lookup.assert_called_once_with({"a", "b", "c"})
+        song = self.charts / "SongChart_2025.10.17_2025.09.19.csv"
+        self.assertIn("a,4,6.0,Artist - Current", song.read_text())
+
     def test_archived_seconds_and_artist_only_credits(self):
         self.snapshot("2025.09.19", ("a", 2))
         self.snapshot("2025.10.17", ("a", 6), ("b", 1), ("c", 2))

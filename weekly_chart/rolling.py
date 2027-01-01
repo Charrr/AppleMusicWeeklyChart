@@ -6,6 +6,7 @@ import math
 from datetime import timedelta
 
 from .charts import MIN_PLAYCOUNT, SONG_HEADER, TrackInfo
+from .exports import read_removed_duplicates, track_candidates
 from .music import get_track_metadata
 
 
@@ -90,6 +91,10 @@ class TrackCache:
     def __init__(self, working, progress=print):
         self.all_time = working / "ALL TIME" / "SongChart_Playlist_ALLTIME.csv"
         self.records = load_artist_credits(working / "AllExports" / "archived-artist-minutes.json")
+        self.replacements = read_removed_duplicates(
+            working / "AllExports" / "removed-duplicates.csv", old_to_new=True
+        )
+        self.library_ids = {}
         self.tracks = {}
         self.unavailable = set()
         self.progress = progress
@@ -98,7 +103,17 @@ class TrackCache:
         plays = {pid: n for pid, n in deltas.items() if n > 0}
         needed = plays.keys() - self.tracks.keys() - self.unavailable
         if needed:
-            self.tracks.update(get_track_metadata(needed))
+            # Music scans the whole library, so include possible replacements in the same scan.
+            candidates = {pid: list(track_candidates(pid, self.replacements)) for pid in needed}
+            requested = {key for ids in candidates.values() for key in ids}
+            found = get_track_metadata(requested)
+            self.tracks.update(found)
+            for pid in needed - self.tracks.keys():
+                for candidate in candidates[pid]:
+                    if candidate in found:
+                        self.tracks[pid] = found[candidate]
+                        self.library_ids[pid] = candidate
+                        break
             deleted = needed - self.tracks.keys()
             if deleted and self.all_time.is_file():
                 recovered = archived_tracks(self.all_time, deleted)

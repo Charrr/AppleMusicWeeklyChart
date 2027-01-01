@@ -11,6 +11,10 @@ from .charts import TrackInfo
 ROOT = Path(__file__).resolve().parent.parent
 
 
+class TrackNotFound(RuntimeError):
+    """Music could not find the requested library track."""
+
+
 def run_script(script, *args):
     """Pass user input as osascript arguments, never as AppleScript source."""
     try:
@@ -24,6 +28,8 @@ def run_script(script, *args):
         raise RuntimeError("osascript is unavailable. These tools require macOS.") from exc
     except subprocess.CalledProcessError as exc:
         message = (exc.stderr or exc.stdout or str(exc)).strip()
+        if script == "TrackInfoGrabber.scpt" and message.endswith("(-1728)"):
+            raise TrackNotFound(f"{script} failed: {message}") from exc
         raise RuntimeError(f"{script} failed: {message}") from exc
     return result.stdout.rstrip("\n")
 
