@@ -53,14 +53,13 @@ def compare_play_count_records_by_dates(
             for candidate in track_candidates(pid, replacements):
                 try:
                     track = get_track_info(candidate)
-                except TrackNotFound as exc:
-                    last_error = exc
+                except TrackNotFound:
                     continue
                 if candidate != pid:
                     report(f"Using replacement track {candidate} for {pid}.")
                     library_ids[pid] = candidate
                 return track
-            raise last_error
+            return None
     else:
         deltas, lookup, extra_credits = track_cache.resolve(deltas)
         library_ids = track_cache.library_ids

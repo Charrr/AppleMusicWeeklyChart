@@ -48,6 +48,8 @@ A track appearing for the first time contributes its full count. To link a remov
 
 When rebuilding older charts, CsvHelper and RollingCharts use the exported ID first. If Music can't find it, they follow the replacement IDs in the same file for the artist, title and duration. Song CSVs keep the exported ID. CsvHelper adds the available track to the playlist once, even if both IDs charted.
 
+If Music can't find the track or any listed replacement, CsvHelper reports the ID and skipped play count, leaves it out of both charts and the playlist, and continues. Other Music errors still stop the comparison.
+
 Missing, empty, or malformed exports stop the comparison. The exporter leaves an `.incomplete` folder if interrupted. Retry the export that day before generating charts. Older exports have no completion marker, so check that their final batch is present.
 
 ## Artist rules

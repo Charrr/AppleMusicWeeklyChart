@@ -82,6 +82,25 @@ class SnapshotTests(unittest.TestCase):
         artist = self.root / "ArtistChart_2026.12.25_2026.12.18.csv"
         self.assertEqual(artist.read_text(), "16.00,Artist\n")
 
+    @patch.object(CsvHelper, "create_playlist_from_pids")
+    @patch("weekly_chart.music.subprocess.run")
+    def test_unmapped_missing_track_is_skipped_and_later_tracks_still_chart(self, run, create):
+        self.batch(self.old, "missing,1\rkept,4\r")
+        self.batch(self.new, "missing,6\rkept,7\r")
+        (self.exports / "removed-duplicates.csv").write_text("Old ID,New ID\nother,kept\n")
+        run.side_effect = [
+            subprocess.CalledProcessError(1, ["osascript"], stderr="Can't get track (-1728)\n"),
+            Mock(stdout="Artist ::: Song ::: 120\n"),
+        ]
+        with redirect_stdout(io.StringIO()) as output:
+            CsvHelper.main(["2026.12.25"])
+        self.assertIn("Missing track missing. Skipping 5 plays.", output.getvalue())
+        song = self.root / "SongChart_2026.12.25_2026.12.18.csv"
+        self.assertEqual(read_pids_from_csv(song), ["kept"])
+        artist = self.root / "ArtistChart_2026.12.25_2026.12.18.csv"
+        self.assertEqual(artist.read_text(), "6.00,Artist\n")
+        create.assert_called_once_with(["kept"], "📅 周榜 2026.12.25")
+
     @patch.object(CsvHelper, "get_track_info")
     def test_original_wins_and_replacement_cycles_stop(self, lookup):
         self.batch(self.old, "a,1\r")
@@ -93,8 +112,8 @@ class SnapshotTests(unittest.TestCase):
             lookup.assert_called_once_with("a")
             lookup.reset_mock()
             lookup.side_effect = TrackNotFound("missing")
-            with self.assertRaisesRegex(TrackNotFound, "missing"):
-                CsvHelper.compare_play_count_records_by_dates("2026.12.25", "2026.12.18")
+            song = CsvHelper.compare_play_count_records_by_dates("2026.12.25", "2026.12.18")
+            self.assertEqual(read_pids_from_csv(song), [])
             self.assertEqual(lookup.call_args_list, [call("a"), call("b"), call("c")])
 
     @patch("weekly_chart.music.subprocess.run")

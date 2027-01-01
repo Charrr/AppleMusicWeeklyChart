@@ -59,7 +59,7 @@ def credited_artists(artist):
 
 
 def build_charts(play_counts, lookup, *, progress=None, extra_credits=()):
-    """Fetch metadata once per played track and return rows for both charts."""
+    """Build both charts, skipping tracks for which lookup returns None."""
     songs = []
     artist_minutes = defaultdict(float)
 
@@ -69,6 +69,11 @@ def build_charts(play_counts, lookup, *, progress=None, extra_credits=()):
         progress(f"Found {len(played):,} {unit} with new plays.")
     for index, (pid, plays) in enumerate(played, 1):
         track = lookup(pid)
+        if track is None:
+            if progress:
+                unit = "play" if plays == 1 else "plays"
+                progress(f"[{index:03d}/{len(played)}] Missing track {pid}. Skipping {plays} {unit}.")
+            continue
         minutes = round(track.seconds * plays / 60, 2)
         if progress:
             artist = re.sub(r"[\r\n\t]+", " ", track.artist)
